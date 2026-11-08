@@ -42,4 +42,3 @@ Semua anggota wajib:
 
 ## Catatan
 
-Pembagian ini adalah usulan berdasarkan kebutuhan pada proposal, bukan penetapan sepihak. Pastikan semua anggota menyetujui pembagian dan dapat bertukar bantuan ketika diperlukan.
