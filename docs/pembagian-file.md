@@ -4,28 +4,27 @@ Setiap anggota mengerjakan file sesuai job desk. Jangan mengubah file anggota la
 
 | Anggota | File yang dikerjakan | Fokus |
 |---|---|---|
-| Holland Imanuel P | `src/game/board.py`, `src/game/snake.py`, `src/game/food.py` | Grid/papan, posisi dan gerak ular, pertumbuhan, makanan, serta aturan tabrakan |
-| Naisila Saputri | `src/ai/bfs.py` | Algoritma BFS, rekonstruksi jalur, jumlah node, dan waktu pencarian |
-| Dimas Torin Aryanto | `src/ai/astar.py` | Algoritma A*, heuristik Manhattan, rekonstruksi jalur, dan metrik pencarian |
-| Carenitha Khairunissa S | `src/ui/game_ui.py` | Tampilan Pygame, kontrol manual, pilihan mode, skor, dan status permainan |
-| Diah Ayu R.G | `src/main.py`, `src/utils/metrics.py`, `tests/`, `docs/catatan-perkembangan.md` | Integrasi modul, pengujian, rekap hasil, dan dokumentasi teknis |
+| Holland Imanuel P | `src/game/board.py`, `src/game/snake.py`, `src/game/food.py` | Grid/papan, gerak dan pertumbuhan ular, makanan, serta tabrakan |
+| Naisila Saputri | `src/ai/bfs.py` | BFS, rekonstruksi jalur, jumlah node, dan waktu pencarian |
+| Dimas Torin Aryanto | `src/ai/astar.py` | A*, heuristik Manhattan, rekonstruksi jalur, dan metrik pencarian |
+| Carenitha Khairunissa S | `src/ui/game_ui.py` | Tampilan Pygame, kontrol manual, pilihan mode, skor, dan status |
+| Diah Ayu R.G | `src/main.py`, `src/utils/metrics.py`, `tests/`, `docs/catatan-perkembangan.md` | Integrasi, pengujian, rekap hasil, dan dokumentasi teknis |
 
-## Kontrak modul AI
+## Kesepakatan fungsi AI
 
-Agar BFS dan A* mudah dipakai oleh modul game, keduanya menggunakan fungsi:
+BFS dan A* memakai bentuk fungsi yang sama:
 
-`find_path(start, goal, blocked_cells, width, height)`
+`find_path(start, goal, blocked_cells, board_size)`
 
 - `start` dan `goal`: koordinat `(x, y)`.
 - `blocked_cells`: kumpulan koordinat yang tidak boleh dilewati.
-- `width` dan `height`: ukuran papan.
-- Hasil: dictionary berisi `path`, `nodes_explored`, dan `search_time_ms`.
+- `board_size`: ukuran papan.
+- Kedua fungsi harus mengembalikan format hasil yang sama, berisi jalur dan metrik pencarian (waktu dan jumlah node).
 
-Kedua algoritma harus memakai format hasil yang sama. Jalur perlu diperiksa kembali oleh sistem permainan sebelum ular bergerak.
+Jika implementasi membutuhkan perubahan kontrak fungsi, sepakati bersama sebelum mengubah file.
 
-## Aturan kerja
+## Aturan singkat
 
-1. Kerjakan file pada branch masing-masing.
-2. Jangan mengubah `main` secara langsung.
-3. Jika perlu mengubah format data atau fungsi bersama, diskusikan dahulu.
-4. Uji perubahan sebelum membuat Pull Request ke `main`.
+1. Kerjakan di branch masing-masing, bukan langsung di `main`.
+2. Jangan mengedit file PIC lain tanpa diskusi.
+3. Uji perubahan, lalu buat Pull Request ke `main`.
