@@ -16,11 +16,11 @@ Dokumen ini membagi pekerjaan pengembangan Snake Game sesuai proposal proyek. Pe
 
 | Anggota | Fokus utama | Hasil pekerjaan |
 |---|---|---|
-| Naisila Saputri | Sistem permainan inti | Representasi grid, posisi ular dan makanan, gerakan, pertumbuhan ular, serta aturan tabrakan |
-| Diah Ayu Regno Gufarra | Algoritma BFS | Implementasi BFS, rekonstruksi jalur, dan pencatatan jumlah node yang dieksplorasi serta waktu pencarian |
+| Holland Imanuel P | Sistem permainan inti | Representasi grid, posisi ular dan makanan, gerakan, pertumbuhan ular, serta aturan tabrakan |
+| Naisila Saputri | Algoritma BFS | Implementasi BFS, rekonstruksi jalur, dan pencatatan jumlah node yang dieksplorasi serta waktu pencarian |
 | Dimas Torin Aryanto | Algoritma A* | Implementasi A*, heuristik Manhattan, rekonstruksi jalur, dan pencatatan metrik pencarian |
 | Carenitha Khairunissa S | Antarmuka dan mode permainan | Tampilan Pygame, kontrol manual, pemilihan mode Manual/BFS/A*, skor, dan tampilan status permainan |
-| Holland Imanuel P | Integrasi, pengujian, dan dokumentasi teknis | Menghubungkan modul, menyiapkan skenario pengujian, mengelola tabel hasil, serta membantu dokumentasi dan laporan |
+| Diah Ayu R.G | Integrasi, pengujian, dan dokumentasi teknis | Menghubungkan modul, menyiapkan skenario pengujian, mengelola tabel hasil, serta membantu dokumentasi dan laporan |
 
 ## Tanggung Jawab Bersama
 
