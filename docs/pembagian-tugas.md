@@ -1,6 +1,6 @@
 # Pembagian Tugas Kelompok
 
-Dokumen ini membagi pekerjaan pengembangan Snake Game sesuai proposal proyek. Pembagian berikut merupakan rancangan awal dan dapat disepakati ulang oleh seluruh anggota.
+Dokumen ini memuat pembagian tanggung jawab anggota dalam pengembangan Snake Game untuk mata kuliah Pengantar Kecerdasan Artifisial (PKA).
 
 ## Identitas Kelompok
 
@@ -24,7 +24,7 @@ Dokumen ini membagi pekerjaan pengembangan Snake Game sesuai proposal proyek. Pe
 
 ## Tanggung Jawab Bersama
 
-Semua anggota wajib:
+Semua anggota tetap bertanggung jawab untuk:
 - Memahami alur program dan rancangan sistem secara keseluruhan.
 - Mengikuti aturan gerak ular dan representasi grid yang telah disepakati.
 - Menguji perubahan sebelum digabungkan ke branch utama.
@@ -37,8 +37,9 @@ Semua anggota wajib:
 1. Modul BFS dan A* harus menerima representasi papan, posisi kepala ular, posisi makanan, dan informasi kotak yang terhalang dengan format yang sama.
 2. Kedua algoritma harus menghasilkan format jalur yang sama agar dapat digunakan oleh sistem permainan.
 3. Sistem permainan bertanggung jawab memeriksa ulang keamanan langkah sebelum ular bergerak.
-4. Pengukuran waktu dan node harus dilakukan dengan definisi yang konsisten untuk BFS dan A*.
-5. Perubahan antarmuka atau aturan permainan harus dikomunikasikan kepada anggota yang mengerjakan algoritma.
+4. Pengukuran waktu pencarian dan jumlah node harus menggunakan definisi yang konsisten untuk BFS dan A*.
+5. Perubahan antarmuka atau aturan permainan harus dikomunikasikan kepada anggota yang mengerjakan modul terkait.
 
 ## Catatan
 
+Pembagian ini menjadi acuan koordinasi pengerjaan. Jika ada perubahan tanggung jawab, perbarui dokumen ini setelah disepakati bersama oleh kelompok.
