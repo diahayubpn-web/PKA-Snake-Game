@@ -66,7 +66,7 @@ Keterangan lebih rinci mengenai fungsi setiap folder akan ditambahkan pada dokum
 
 ## Status Proyek
 
-<PRIVATE_PERSON> proposal telah disusun. Tahap berikutnya adalah finalisasi rancangan sistem, pembagian tugas, implementasi, integrasi, dan pengujian.
+Proposal telah disusun. Tahap berikutnya adalah finalisasi rancangan sistem, pembagian tugas, implementasi, integrasi, dan pengujian.
 
 ---
 
