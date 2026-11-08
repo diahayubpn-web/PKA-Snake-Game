@@ -1,0 +1,1 @@
+"""Modul sistem permainan inti."""
