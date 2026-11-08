@@ -1,41 +1,30 @@
 # Panduan Kontribusi
 
-Panduan singkat untuk kerja sama pengembangan Snake Game (PKA).
+Panduan singkat kerja sama pengembangan Snake Game (PKA).
 
-## 1. Pembagian Tugas
+## 1. Branch Anggota
 
-| Nama | Tanggung Jawab |
+| Anggota | Branch |
 |---|---|
-| Holland Imanuel P | Sistem permainan inti |
-| Naisila Saputri | Algoritma BFS |
-| Dimas Torin Aryanto | Algoritma A* |
-| Carenitha Khairunissa S | Antarmuka dan mode permainan |
-| Diah Ayu R.G | Integrasi, pengujian, dan dokumentasi teknis |
-
-Rincian tugas dapat dilihat di [docs/pembagian-tugas.md](docs/pembagian-tugas.md).
+| Holland Imanuel P | `feature/game-core` |
+| Naisila Saputri | `feature/bfs` |
+| Dimas Torin Aryanto | `feature/astar` |
+| Carenitha Khairunissa S | `feature/game-interface` |
+| Diah Ayu R.G | `feature/integration-testing` |
 
 ## 2. Aturan GitHub
 
-1. Buat branch masing-masing sebelum mulai mengerjakan fitur.
-2. Jangan mengerjakan langsung di branch `main`.
-3. Gunakan nama branch yang jelas, misalnya `feature/bfs`, `feature/astar`, atau `feature/game-core`.
-4. Gunakan pesan commit yang singkat dan menjelaskan perubahan, misalnya `feat: implement BFS` atau `fix: snake collision`.
-5. Push perubahan ke GitHub dan buat Pull Request (PR) menuju `main`.
-6. Minta anggota lain memeriksa PR sebelum digabungkan.
+1. Kerjakan tugas di branch masing-masing, bukan langsung di `main`.
+2. Ambil perubahan terbaru dari `main` sebelum mulai.
+3. Buat commit dengan pesan yang jelas, misalnya `feat: implement BFS`.
+4. Push branch ke GitHub, lalu buat Pull Request (PR) ke `main`.
+5. Minta anggota lain memeriksa PR sebelum digabungkan.
 
 ## 3. Aturan Kolaborasi
 
-- Kerjakan modul sesuai tanggung jawab masing-masing.
-- Koordinasikan perubahan pada file atau format data yang digunakan bersama.
-- Jangan mengubah atau menghapus pekerjaan anggota lain tanpa berdiskusi.
-- Jika mengalami kendala atau konflik Git, beri tahu kelompok.
-- Semua anggota ikut membantu integrasi dan pengujian.
+- Kerjakan modul sesuai pembagian tugas.
+- Diskusikan perubahan pada kode atau format data bersama.
+- Jangan menimpa pekerjaan anggota lain tanpa koordinasi.
+- Uji perubahan sebelum mengirim PR.
 
-## 4. Sebelum Mengirim Pull Request
-
-- Pastikan program dapat dijalankan.
-- Uji fitur yang diubah.
-- Pastikan perubahan tidak merusak fitur lain.
-- Jelaskan perubahan dan hasil pengujian pada deskripsi PR.
-
-Jaga komunikasi dan rapikan perubahan agar proyek mudah dikembangkan bersama.
+Rincian tanggung jawab ada di [docs/pembagian-tugas.md](docs/pembagian-tugas.md).
