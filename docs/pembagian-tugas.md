@@ -14,13 +14,13 @@ Dokumen ini memuat pembagian tanggung jawab anggota dalam pengembangan Snake Gam
 
 ## Pembagian Tanggung Jawab
 
-| Anggota | Fokus utama | Hasil pekerjaan |
-|---|---|---|
-| Holland Imanuel P | Sistem permainan inti | Representasi grid, posisi ular dan makanan, gerakan, pertumbuhan ular, serta aturan tabrakan |
-| Naisila Saputri | Algoritma BFS | Implementasi BFS, rekonstruksi jalur, dan pencatatan jumlah node yang dieksplorasi serta waktu pencarian |
-| Dimas Torin Aryanto | Algoritma A* | Implementasi A*, heuristik Manhattan, rekonstruksi jalur, dan pencatatan metrik pencarian |
-| Carenitha Khairunissa S | Antarmuka dan mode permainan | Tampilan Pygame, kontrol manual, pemilihan mode Manual/BFS/A*, skor, dan tampilan status permainan |
-| Diah Ayu R.G | Integrasi, pengujian, dan dokumentasi teknis | Menghubungkan modul, menyiapkan skenario pengujian, mengelola tabel hasil, serta membantu dokumentasi dan laporan |
+| Anggota | Fokus utama | Branch GitHub | Hasil pekerjaan |
+|---|---|---|---|
+| Holland Imanuel P | Sistem permainan inti | `feature/game-core` | Representasi grid, posisi ular dan makanan, gerakan, pertumbuhan ular, serta aturan tabrakan |
+| Naisila Saputri | Algoritma BFS | `feature/bfs` | Implementasi BFS, rekonstruksi jalur, dan pencatatan jumlah node yang dieksplorasi serta waktu pencarian |
+| Dimas Torin Aryanto | Algoritma A* | `feature/astar` | Implementasi A*, heuristik Manhattan, rekonstruksi jalur, dan pencatatan metrik pencarian |
+| Carenitha Khairunissa S | Antarmuka dan mode permainan | `feature/game-interface` | Tampilan Pygame, kontrol manual, pemilihan mode Manual/BFS/A*, skor, dan tampilan status permainan |
+| Diah Ayu R.G | Integrasi, pengujian, dan dokumentasi teknis | `feature/integration-testing` | Menghubungkan modul, menyiapkan skenario pengujian, mengelola tabel hasil, serta membantu dokumentasi dan laporan |
 
 ## Tanggung Jawab Bersama
 
