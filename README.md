@@ -41,6 +41,7 @@ BFS dan A* akan dibandingkan pada kondisi papan dan aturan permainan yang setara
 ```text
 tubes-pbo-kelompok-10/
 ├── README.md
+├── CONTRIBUTING.md
 ├── requirements.txt
 ├── .gitignore
 ├── docs/
@@ -52,14 +53,24 @@ tubes-pbo-kelompok-10/
 ├── src/
 │   ├── main.py
 │   ├── game/
+│   │   ├── board.py
+│   │   ├── snake.py
+│   │   └── food.py
 │   ├── ai/
+│   │   ├── bfs.py
+│   │   └── astar.py
+│   ├── ui/
+│   │   └── game_ui.py
 │   └── utils/
+│       └── metrics.py
 ├── assets/
 │   ├── images/
 │   ├── sounds/
 │   └── fonts/
 └── tests/
 ```
+
+Berkas modul di dalam `src/` saat ini merupakan kerangka awal. Implementasi fitur akan dikerjakan sesuai pembagian tugas kelompok.
 
 ## Anggota Kelompok
 
