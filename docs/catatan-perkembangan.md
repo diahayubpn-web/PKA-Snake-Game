@@ -27,7 +27,7 @@ Dokumen ini digunakan untuk mencatat perkembangan nyata proyek Snake Game. Perba
 
 | Tanggal | Anggota | Pekerjaan / keputusan | Status / kendala |
 |---|---|---|---|
-|  |  |  |  | diah jule
+| diah jule |  |  |  | 
 
 ## Catatan Keputusan Teknis
 
