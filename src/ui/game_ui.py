@@ -3,6 +3,8 @@ import pygame
 import sys
 import random
 
+from src.ai.astar import find_path
+
 pygame.init()
 
 # Ukuran layar
@@ -236,6 +238,31 @@ def move_snake():
         snake.pop()
 
 
+
+def update_astar_direction():
+    """Hitung ulang jalur A* dan tentukan satu langkah aman berikutnya."""
+    global next_direction
+
+    start = snake[0]
+    blocked_cells = set(snake[1:])
+    path, metrics = find_path(
+        start,
+        food,
+        blocked_cells,
+        (ROWS, COLS)
+    )
+
+    if not path or len(path) < 2:
+        return False
+
+    next_row, next_col = path[1]
+    next_direction = (
+        next_row - start[0],
+        next_col - start[1]
+    )
+    return True
+
+
 def draw_game():
     screen.fill(BACKGROUND)
 
@@ -413,11 +440,14 @@ while running:
                     reset_game()
 
     # Pergerakan ular
-    if state == "PLAYING" and not game_over and mode == "Manual":
+    if state == "PLAYING" and not game_over and mode in ("Manual", "A*"):
         move_timer += delta_time
 
         if move_timer >= MOVE_DELAY:
-            move_snake()
+            if mode == "A*" and not update_astar_direction():
+                game_over = True
+            else:
+                move_snake()
             move_timer = 0
 
     # Tampilan
