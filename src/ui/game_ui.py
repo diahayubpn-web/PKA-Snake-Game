@@ -22,6 +22,7 @@ FOOD_COLOR = (217, 119, 87)
 TEXT_COLOR = (38, 50, 56)
 BUTTON_COLOR = (82, 121, 111)
 BUTTON_HOVER = (65, 100, 91)
+OBSTACLE_COLOR = (120, 105, 90)
 
 # Font
 title_font = pygame.font.SysFont("Arial", 34)
@@ -39,6 +40,37 @@ BOARD_Y = 110
 BOARD_WIDTH = COLS * CELL_SIZE
 BOARD_HEIGHT = ROWS * CELL_SIZE
 
+# Penghalang pada papan permainan
+OBSTACLES = {
+    # Bagian atas
+    (3, 3), (3, 4), (3, 5),
+    (3, 8), (3, 9), (3, 10),
+    (3, 14), (3, 15), (3, 16),
+
+    # Bagian tengah atas
+    (6, 2), (6, 3), (6, 4),
+    (6, 7), (6, 8), (6, 9),
+    (6, 12), (6, 13), (6, 14),
+
+    # Bagian tengah
+    (9, 5), (9, 6), (9, 7),
+    (9, 12), (9, 13), (9, 14),
+
+    # Bagian tengah bawah
+    (12, 2), (12, 3), (12, 4),
+    (12, 8), (12, 9), (12, 10),
+    (12, 15), (12, 16), (12, 17),
+
+    # Bagian bawah
+    (15, 5), (15, 6), (15, 7),
+    (15, 12), (15, 13), (15, 14),
+
+    # Bagian paling bawah
+    (17, 2), (17, 3), (17, 4),
+    (17, 9), (17, 10), (17, 11),
+    (17, 15), (17, 16), (17, 17)
+}
+
 # Status permainan
 running = True
 state = "MENU"
@@ -53,8 +85,7 @@ next_direction = direction
 food = (5, 5)
 
 move_timer = 0
-MOVE_DELAY = 200 #ini milidetik, ular bakal gerak 1 langkah setiap 200 milidetik
-
+MOVE_DELAY = 200
 
 # Tombol menu
 buttons = {
@@ -96,6 +127,7 @@ def draw_panel():
         BOARD_COLOR,
         pygame.Rect(200, 135, 395, 395)
     )
+
     pygame.draw.rect(
         screen,
         GRID_COLOR,
@@ -183,7 +215,7 @@ def reset_game():
     snake = [(10, 10), (10, 9), (10, 8)]
     direction = (0, 1)
     next_direction = direction
-    food = (5, 5)
+    food = new_food()
     score = 0
     game_over = False
     move_timer = 0
@@ -196,7 +228,7 @@ def new_food():
             random.randint(0, COLS - 1)
         )
 
-        if position not in snake:
+        if position not in snake and position not in OBSTACLES:
             return position
 
 
@@ -214,15 +246,16 @@ def move_snake():
 
     will_eat = new_head == food
 
-    # Periksa tabrakan
     body = snake if will_eat else snake[:-1]
 
+    # Periksa tabrakan
     if (
         new_head[0] < 0
         or new_head[0] >= ROWS
         or new_head[1] < 0
         or new_head[1] >= COLS
         or new_head in body
+        or new_head in OBSTACLES
     ):
         game_over = True
         return
@@ -271,6 +304,7 @@ def draw_game():
     # Garis papan
     for row in range(ROWS + 1):
         y = BOARD_Y + row * CELL_SIZE
+
         pygame.draw.line(
             screen,
             GRID_COLOR,
@@ -280,11 +314,26 @@ def draw_game():
 
     for col in range(COLS + 1):
         x = BOARD_X + col * CELL_SIZE
+
         pygame.draw.line(
             screen,
             GRID_COLOR,
             (x, BOARD_Y),
             (x, BOARD_Y + BOARD_HEIGHT)
+        )
+
+    # Menggambar penghalang
+    for obstacle in OBSTACLES:
+        row, col = obstacle
+
+        x = BOARD_X + col * CELL_SIZE
+        y = BOARD_Y + row * CELL_SIZE
+
+        pygame.draw.rect(
+            screen,
+            OBSTACLE_COLOR,
+            (x + 2, y + 2, CELL_SIZE - 4, CELL_SIZE - 4),
+            border_radius=3
         )
 
     # Menggambar ular
@@ -294,11 +343,9 @@ def draw_game():
         x = BOARD_X + col * CELL_SIZE
         y = BOARD_Y + row * CELL_SIZE
 
-        color = SNAKE_COLOR
-
         pygame.draw.rect(
             screen,
-            color,
+            SNAKE_COLOR,
             (x + 2, y + 2, CELL_SIZE - 4, CELL_SIZE - 4),
             border_radius=4
         )
@@ -414,6 +461,7 @@ while running:
 
     # Pergerakan ular
     if state == "PLAYING" and not game_over and mode == "Manual":
+
         move_timer += delta_time
 
         if move_timer >= MOVE_DELAY:
