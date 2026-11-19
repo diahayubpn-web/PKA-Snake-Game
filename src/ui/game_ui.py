@@ -9,7 +9,7 @@ from src.ai.astar import find_path as astar_find_path
 pygame.init()
 
 # Ukuran layar
-WIDTH = 800
+WIDTH = 1100
 HEIGHT = 600
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
 pygame.display.set_caption("Snake Game")
@@ -70,6 +70,17 @@ OBSTACLES = {
     (17, 15)
 }
 
+# Posisi makanan khusus mode AI
+AI_FOOD_POSITIONS = [
+    (5, 5),
+    (5, 15),
+    (10, 18),
+    (16, 10),
+    (18, 18)
+]
+
+ai_food_index = 0
+
 # Status permainan
 running = True
 state = "MENU"
@@ -84,27 +95,28 @@ next_direction = direction
 food = (5, 5)
 
 move_timer = 0
-MOVE_DELAY = 200
+MOVE_DELAY = 500
 
-# Menyimpan jalur AI
+# Menyimpan jalur dan hasil pengukuran AI
 ai_path = []
 ai_path_index = 1
+ai_metrics = {}
 
 # Tombol menu
 buttons = {
-    "Player Mode": pygame.Rect(303, 237, 195, 46),
-    "AI Mode": pygame.Rect(303, 307, 195, 46),
-    "Settings": pygame.Rect(303, 377, 195, 46),
-    "Quit": pygame.Rect(303, 447, 195, 46)
+    "Player Mode": pygame.Rect(452, 237, 195, 46),
+    "AI Mode": pygame.Rect(452, 307, 195, 46),
+    "Settings": pygame.Rect(452, 377, 195, 46),
+    "Quit": pygame.Rect(452, 447, 195, 46)
 }
 
 ai_buttons = {
-    "BFS": pygame.Rect(303, 270, 195, 46),
-    "A*": pygame.Rect(303, 340, 195, 46),
-    "Back": pygame.Rect(303, 410, 195, 46)
+    "BFS": pygame.Rect(452, 270, 195, 46),
+    "A*": pygame.Rect(452, 340, 195, 46),
+    "Back": pygame.Rect(452, 410, 195, 46)
 }
 
-back_button = pygame.Rect(303, 410, 195, 46)
+back_button = pygame.Rect(452, 410, 195, 46)
 
 
 def draw_text(text, font, color, center):
@@ -128,12 +140,13 @@ def draw_panel():
     pygame.draw.rect(
         screen,
         BOARD_COLOR,
-        pygame.Rect(200, 135, 395, 395)
+        pygame.Rect(352, 135, 395, 395)
     )
+
     pygame.draw.rect(
         screen,
         GRID_COLOR,
-        pygame.Rect(200, 135, 395, 395),
+        pygame.Rect(352, 135, 395, 395),
         1
     )
 
@@ -209,23 +222,29 @@ def draw_settings():
 
     draw_button("Back", back_button)
 
-
 def reset_game():
     global snake, direction, next_direction
     global food, score, game_over, move_timer
-    global ai_path, ai_path_index
+    global ai_path, ai_path_index, ai_food_index
 
     snake = [(10, 10), (10, 9), (10, 8)]
     direction = (0, 1)
     next_direction = direction
 
-    food = new_food()
     score = 0
     game_over = False
     move_timer = 0
 
+    ai_food_index = 0
+
+    if mode in ("BFS", "A*"):
+        food = AI_FOOD_POSITIONS[ai_food_index]
+    else:
+        food = new_food()
+
     ai_path = []
     ai_path_index = 1
+
 
 
 def new_food():
@@ -243,40 +262,47 @@ def new_food():
 
 
 def get_ai_path():
+    global ai_metrics
+
     start = snake[0]
     goal = food
 
     if goal is None:
+        ai_metrics = {}
         return None
 
-    # Rintangan permanen dan tubuh ular menjadi area yang tidak boleh dilewati.
-    # Kepala tidak dimasukkan karena merupakan titik awal.
-    # Ekor dikecualikan karena akan berpindah saat ular bergerak.
     blocked_cells = set(OBSTACLES) | set(snake[1:-1])
 
     if mode == "BFS":
         result = bfs_find_path(
-            start,
-            goal,
-            blocked_cells,
-            (ROWS, COLS)
+            start, goal, blocked_cells, (ROWS, COLS)
         )
+
+        ai_metrics = {
+            "elapsed_time": result["elapsed_time"],
+            "explored_nodes": result["explored_nodes"],
+            "path_length": result["path_length"],
+            "success": result["success"]
+        }
+
         return result["path"]
 
     elif mode == "A*":
         path, metrics = astar_find_path(
-            start,
-            goal,
-            blocked_cells,
-            (ROWS, COLS)
+            start, goal, blocked_cells, (ROWS, COLS)
         )
+
+        ai_metrics = metrics.copy()
         return path
 
+    ai_metrics = {}
     return None
+
 
 
 def move_snake():
     global snake, food, score, game_over, direction
+    global ai_food_index
 
     direction = next_direction
 
@@ -307,12 +333,23 @@ def move_snake():
 
     if will_eat:
         score += 1
-        food = new_food()
 
-        if food is None:
-            game_over = True
+        if mode in ("BFS", "A*"):
+            ai_food_index += 1
+
+            if ai_food_index >= len(AI_FOOD_POSITIONS):
+                food = None
+                game_over = True
+            else:
+                food = AI_FOOD_POSITIONS[ai_food_index]
+        else:
+            food = new_food()
+
+            if food is None:
+                game_over = True
     else:
         snake.pop()
+
 
 
 def move_ai():
@@ -338,6 +375,55 @@ def move_ai():
 
     move_snake()
 
+def draw_ai_metrics():
+    panel_x = 550
+    panel_y = 150
+    panel_width = 480
+    panel_height = 250
+
+    # Latar panel
+    pygame.draw.rect(
+        screen,
+        BOARD_COLOR,
+        (panel_x, panel_y, panel_width, panel_height),
+        border_radius=12
+    )
+
+    # Judul panel
+    draw_text(
+        mode + " PERFORMANCE",
+        title_font,
+        TEXT_COLOR,
+        (panel_x + panel_width // 2, panel_y + 35)
+    )
+
+    # Data pengukuran
+    metrics = [
+        ("Time", str(round(ai_metrics.get("elapsed_time", 0), 3)) + " ms"),
+        ("Explored Nodes", str(ai_metrics.get("explored_nodes", 0))),
+        ("Path Length", str(ai_metrics.get("path_length", 0))),
+        (
+            "Status",
+            "Success" if ai_metrics.get("success", False) else "Failed"
+        )
+    ]
+
+    for i, (label, value) in enumerate(metrics):
+        y = panel_y + 90 + i * 38
+
+        draw_text(
+            label + ":",
+            button_font,
+            TEXT_COLOR,
+            (panel_x + 120, y)
+        )
+
+        draw_text(
+            value,
+            button_font,
+            TEXT_COLOR,
+            (panel_x + 350, y)
+        )
 
 def draw_game():
     screen.fill(BACKGROUND)
@@ -347,7 +433,7 @@ def draw_game():
         "SNAKE GAME",
         title_font,
         FOOD_COLOR,
-        (WIDTH // 2, 35)
+        (BOARD_X + BOARD_WIDTH // 2, 35)
     )
 
     draw_text(
@@ -442,15 +528,19 @@ def draw_game():
             "GAME OVER - Press R to Restart",
             button_font,
             FOOD_COLOR,
-            (WIDTH // 2, 545)
+            (BOARD_X + BOARD_WIDTH // 2, 545)
         )
     else:
         draw_text(
             "Arrow Keys: Move | ESC: Menu",
             small_font,
             TEXT_COLOR,
-            (WIDTH // 2, 545)
+            (BOARD_X + BOARD_WIDTH // 2, 545)
         )
+        
+    # Menampilkan statistik jika menggunakan AI
+    if mode in ["BFS", "A*"]:
+        draw_ai_metrics()
 
 
 def main():
