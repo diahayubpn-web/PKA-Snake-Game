@@ -3,12 +3,16 @@ import pygame
 import sys
 import random
 
+from src.ai.bfs import find_path as bfs_find_path
+from src.ai.astar import find_path as astar_find_path
+
 pygame.init()
 
 # Ukuran layar
 WIDTH = 800
 HEIGHT = 600
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
+pygame.display.set_caption("Snake Game - Manual, BFS, A*")
 pygame.display.set_caption("Snake Game")
 
 clock = pygame.time.Clock()
@@ -22,6 +26,7 @@ FOOD_COLOR = (217, 119, 87)
 TEXT_COLOR = (38, 50, 56)
 BUTTON_COLOR = (82, 121, 111)
 BUTTON_HOVER = (65, 100, 91)
+OBSTACLE_COLOR = (120, 105, 90)
 
 # Font
 title_font = pygame.font.SysFont("Arial", 34)
@@ -39,6 +44,37 @@ BOARD_Y = 110
 BOARD_WIDTH = COLS * CELL_SIZE
 BOARD_HEIGHT = ROWS * CELL_SIZE
 
+# Penghalang pada papan permainan
+OBSTACLES = {
+    # Bagian atas
+    (3, 3), (3, 4), (3, 5),
+    (3, 8), (3, 9), (3, 10),
+    (3, 14), (3, 15), (3, 16),
+
+    # Bagian tengah atas
+    (6, 2), (6, 3), (6, 4),
+    (6, 7), (6, 8), (6, 9),
+    (6, 12), (6, 13), (6, 14),
+
+    # Bagian tengah
+    (9, 5), (9, 6), (9, 7),
+    (9, 12), (9, 13), (9, 14),
+
+    # Bagian tengah bawah
+    (12, 2), (12, 3), (12, 4),
+    (12, 8), (12, 9), (12, 10),
+    (12, 15), (12, 16), (12, 17),
+
+    # Bagian bawah
+    (15, 5), (15, 6), (15, 7),
+    (15, 12), (15, 13), (15, 14),
+
+    # Bagian paling bawah
+    (17, 2), (17, 3), (17, 4),
+    (17, 9), (17, 10), (17, 11),
+    (17, 15), (17, 16), (17, 17)
+}
+
 # Status permainan
 running = True
 state = "MENU"
@@ -53,8 +89,11 @@ next_direction = direction
 food = (5, 5)
 
 move_timer = 0
-MOVE_DELAY = 200 #ini milidetik, ular bakal gerak 1 langkah setiap 200 milidetik
+MOVE_DELAY = 200
 
+# Menyimpan jalur AI
+ai_path = []
+ai_path_index = 1
 
 # Tombol menu
 buttons = {
@@ -179,25 +218,66 @@ def draw_settings():
 def reset_game():
     global snake, direction, next_direction
     global food, score, game_over, move_timer
+    global ai_path, ai_path_index
 
     snake = [(10, 10), (10, 9), (10, 8)]
     direction = (0, 1)
     next_direction = direction
-    food = (5, 5)
+
+    food = new_food()
     score = 0
     game_over = False
     move_timer = 0
 
+    ai_path = []
+    ai_path_index = 1
+
 
 def new_food():
-    while True:
-        position = (
-            random.randint(0, ROWS - 1),
-            random.randint(0, COLS - 1)
-        )
+    empty_cells = [
+        (row, col)
+        for row in range(ROWS)
+        for col in range(COLS)
+        if (row, col) not in snake and (row, col) not in OBSTACLES
+    ]
 
-        if position not in snake:
-            return position
+    if not empty_cells:
+        return None
+
+    return random.choice(empty_cells)
+
+
+def get_ai_path():
+    start = snake[0]
+    goal = food
+
+    if goal is None:
+        return None
+
+    # Rintangan permanen dan tubuh ular menjadi area yang tidak boleh dilewati.
+    # Kepala tidak dimasukkan karena merupakan titik awal.
+    # Ekor dikecualikan karena akan berpindah saat ular bergerak.
+    blocked_cells = set(OBSTACLES) | set(snake[1:-1])
+
+    if mode == "BFS":
+        result = bfs_find_path(
+            start,
+            goal,
+            blocked_cells,
+            (ROWS, COLS)
+        )
+        return result["path"]
+
+    elif mode == "A*":
+        path, metrics = astar_find_path(
+            start,
+            goal,
+            blocked_cells,
+            (ROWS, COLS)
+        )
+        return path
+
+    return None
 
 
 def move_snake():
@@ -223,6 +303,7 @@ def move_snake():
         or new_head[1] < 0
         or new_head[1] >= COLS
         or new_head in body
+        or new_head in OBSTACLES
     ):
         game_over = True
         return
@@ -232,8 +313,35 @@ def move_snake():
     if will_eat:
         score += 1
         food = new_food()
+
+        if food is None:
+            game_over = True
     else:
         snake.pop()
+
+
+def move_ai():
+    global direction, next_direction, ai_path, ai_path_index, game_over
+
+    # Hitung ulang jalur setiap langkah agar memperhitungkan posisi tubuh ular terbaru.
+    ai_path = get_ai_path()
+    ai_path_index = 1
+
+    # Jika tidak ada jalur menuju makanan, permainan berakhir.
+    if not ai_path or len(ai_path) < 2:
+        game_over = True
+        return
+
+    current_head = snake[0]
+    next_position = ai_path[1]
+
+    direction = (
+        next_position[0] - current_head[0],
+        next_position[1] - current_head[1]
+    )
+    next_direction = direction
+
+    move_snake()
 
 
 def draw_game():
@@ -271,6 +379,7 @@ def draw_game():
     # Garis papan
     for row in range(ROWS + 1):
         y = BOARD_Y + row * CELL_SIZE
+
         pygame.draw.line(
             screen,
             GRID_COLOR,
@@ -280,6 +389,7 @@ def draw_game():
 
     for col in range(COLS + 1):
         x = BOARD_X + col * CELL_SIZE
+
         pygame.draw.line(
             screen,
             GRID_COLOR,
@@ -287,37 +397,49 @@ def draw_game():
             (x, BOARD_Y + BOARD_HEIGHT)
         )
 
+    # Menggambar penghalang
+    for obstacle in OBSTACLES:
+        row, col = obstacle
+        x = BOARD_X + col * CELL_SIZE
+        y = BOARD_Y + row * CELL_SIZE
+
+        pygame.draw.rect(
+            screen,
+            OBSTACLE_COLOR,
+            (x + 2, y + 2, CELL_SIZE - 4, CELL_SIZE - 4),
+            border_radius=3
+        )
+
     # Menggambar ular
-    for index, part in enumerate(snake):
+    for part in snake:
         row, col = part
 
         x = BOARD_X + col * CELL_SIZE
         y = BOARD_Y + row * CELL_SIZE
 
-        color = SNAKE_COLOR
-
         pygame.draw.rect(
             screen,
-            color,
+            SNAKE_COLOR,
             (x + 2, y + 2, CELL_SIZE - 4, CELL_SIZE - 4),
             border_radius=4
         )
 
     # Menggambar makanan
-    food_row, food_col = food
+    if food is not None:
+        food_row, food_col = food
 
-    food_x = BOARD_X + food_col * CELL_SIZE
-    food_y = BOARD_Y + food_row * CELL_SIZE
+        food_x = BOARD_X + food_col * CELL_SIZE
+        food_y = BOARD_Y + food_row * CELL_SIZE
 
-    pygame.draw.circle(
-        screen,
-        FOOD_COLOR,
-        (
-            food_x + CELL_SIZE // 2,
-            food_y + CELL_SIZE // 2
-        ),
-        CELL_SIZE // 2 - 3
-    )
+        pygame.draw.circle(
+            screen,
+            FOOD_COLOR,
+            (
+                food_x + CELL_SIZE // 2,
+                food_y + CELL_SIZE // 2
+            ),
+            CELL_SIZE // 2 - 3
+        )
 
     # Informasi bawah
     if game_over:
@@ -336,105 +458,120 @@ def draw_game():
         )
 
 
-# Loop utama
-while running:
+def main():
+    global running, state, mode, next_direction, move_timer
 
-    delta_time = clock.tick(60)
+    print("Snake Game sedang dijalankan...", flush=True)
 
-    for event in pygame.event.get():
+    # Loop utama
+    while running:
 
-        if event.type == pygame.QUIT:
-            running = False
+        delta_time = clock.tick(60)
 
-        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+        for event in pygame.event.get():
 
-            mouse_pos = event.pos
+            if event.type == pygame.QUIT:
+                running = False
 
-            if state == "MENU":
+            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
 
-                if buttons["Player Mode"].collidepoint(mouse_pos):
-                    mode = "Manual"
-                    reset_game()
-                    state = "PLAYING"
+                mouse_pos = event.pos
 
-                elif buttons["AI Mode"].collidepoint(mouse_pos):
-                    state = "AI_MENU"
+                if state == "MENU":
 
-                elif buttons["Settings"].collidepoint(mouse_pos):
-                    state = "SETTINGS"
+                    if buttons["Player Mode"].collidepoint(mouse_pos):
+                        mode = "Manual"
+                        reset_game()
+                        state = "PLAYING"
 
-                elif buttons["Quit"].collidepoint(mouse_pos):
-                    running = False
+                    elif buttons["AI Mode"].collidepoint(mouse_pos):
+                        state = "AI_MENU"
 
-            elif state == "AI_MENU":
+                    elif buttons["Settings"].collidepoint(mouse_pos):
+                        state = "SETTINGS"
 
-                if ai_buttons["BFS"].collidepoint(mouse_pos):
-                    mode = "BFS"
-                    reset_game()
-                    state = "PLAYING"
+                    elif buttons["Quit"].collidepoint(mouse_pos):
+                        running = False
 
-                elif ai_buttons["A*"].collidepoint(mouse_pos):
-                    mode = "A*"
-                    reset_game()
-                    state = "PLAYING"
+                elif state == "AI_MENU":
 
-                elif ai_buttons["Back"].collidepoint(mouse_pos):
+                    if ai_buttons["BFS"].collidepoint(mouse_pos):
+                        mode = "BFS"
+                        reset_game()
+                        state = "PLAYING"
+
+                    elif ai_buttons["A*"].collidepoint(mouse_pos):
+                        mode = "A*"
+                        reset_game()
+                        state = "PLAYING"
+
+                    elif ai_buttons["Back"].collidepoint(mouse_pos):
+                        state = "MENU"
+
+                elif state == "SETTINGS":
+
+                    if back_button.collidepoint(mouse_pos):
+                        state = "MENU"
+
+            elif event.type == pygame.KEYDOWN:
+
+                if event.key == pygame.K_ESCAPE:
                     state = "MENU"
 
-            elif state == "SETTINGS":
+                elif state == "PLAYING" and not game_over:
 
-                if back_button.collidepoint(mouse_pos):
-                    state = "MENU"
+                    if mode == "Manual":
 
-        elif event.type == pygame.KEYDOWN:
+                        if event.key == pygame.K_UP and direction != (1, 0):
+                            next_direction = (-1, 0)
 
-            if event.key == pygame.K_ESCAPE:
-                state = "MENU"
+                        elif event.key == pygame.K_DOWN and direction != (-1, 0):
+                            next_direction = (1, 0)
 
-            elif state == "PLAYING" and not game_over:
+                        elif event.key == pygame.K_LEFT and direction != (0, 1):
+                            next_direction = (0, -1)
+
+                        elif event.key == pygame.K_RIGHT and direction != (0, -1):
+                            next_direction = (0, 1)
+
+                elif state == "PLAYING" and game_over:
+
+                    if event.key == pygame.K_r:
+                        reset_game()
+
+        # Pergerakan ular
+        if state == "PLAYING" and not game_over:
+            move_timer += delta_time
+
+            if move_timer >= MOVE_DELAY:
 
                 if mode == "Manual":
+                    move_snake()
 
-                    if event.key == pygame.K_UP and direction != (1, 0):
-                        next_direction = (-1, 0)
+                elif mode in ("BFS", "A*"):
+                    move_ai()
 
-                    elif event.key == pygame.K_DOWN and direction != (-1, 0):
-                        next_direction = (1, 0)
+                move_timer = 0
 
-                    elif event.key == pygame.K_LEFT and direction != (0, 1):
-                        next_direction = (0, -1)
+        # Tampilan
+        if state == "MENU":
+            draw_menu()
 
-                    elif event.key == pygame.K_RIGHT and direction != (0, -1):
-                        next_direction = (0, 1)
+        elif state == "AI_MENU":
+            draw_ai_menu()
 
-            elif state == "PLAYING" and game_over:
+        elif state == "SETTINGS":
+            draw_settings()
 
-                if event.key == pygame.K_r:
-                    reset_game()
+        elif state == "PLAYING":
+            draw_game()
 
-    # Pergerakan ular
-    if state == "PLAYING" and not game_over and mode == "Manual":
-        move_timer += delta_time
-
-        if move_timer >= MOVE_DELAY:
-            move_snake()
-            move_timer = 0
-
-    # Tampilan
-    if state == "MENU":
-        draw_menu()
-
-    elif state == "AI_MENU":
-        draw_ai_menu()
-
-    elif state == "SETTINGS":
-        draw_settings()
-
-    elif state == "PLAYING":
-        draw_game()
-
-    pygame.display.update()
+        pygame.display.update()
 
 
-pygame.quit()
-sys.exit()
+    pygame.quit()
+    sys.exit()
+
+
+if __name__ == "__main__":
+    main()
