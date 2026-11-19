@@ -28,6 +28,10 @@ def find_path(start, goal, blocked_cells, board_size):
     rows, cols = board_size
     blocked = set(blocked_cells)
 
+    # Posisi start tetap diizinkan meskipun tercantum di blocked_cells,
+    # karena posisi tersebut ditempati kepala ular saat pencarian dimulai.
+    blocked.discard(start)
+
     # Empat arah gerakan: atas, bawah, kiri, kanan
     directions = [
         (-1, 0),

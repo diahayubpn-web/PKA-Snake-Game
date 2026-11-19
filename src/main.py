@@ -1,11 +1,10 @@
-"""Titik masuk aplikasi Snake Game.
+"""Titik masuk aplikasi Snake Game."""
 
-Implementasi utama akan dihubungkan setelah modul game dan antarmuka selesai.
-"""
+from src.ui import game_ui
 
 
 def main():
-    print("Snake Game - proyek masih dalam tahap pengembangan.")
+    game_ui.main()
 
 
 if __name__ == "__main__":
