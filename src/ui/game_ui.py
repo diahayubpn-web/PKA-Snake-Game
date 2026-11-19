@@ -12,21 +12,30 @@ pygame.init()
 WIDTH = 800
 HEIGHT = 600
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
-pygame.display.set_caption("Snake Game - Manual, BFS, A*")
 pygame.display.set_caption("Snake Game")
+
+# Load background menu
+BACKGROUND_IMAGE = pygame.image.load(
+    "assets/images/menu_bg.jpg"
+).convert()
+
+BACKGROUND_IMAGE = pygame.transform.scale(
+    BACKGROUND_IMAGE, (WIDTH, HEIGHT)
+)
 
 clock = pygame.time.Clock()
 
 # Warna Earth Tone
-BACKGROUND = (245, 240, 232)
-BOARD_COLOR = (216, 208, 192)
-GRID_COLOR = (184, 176, 160)
-SNAKE_COLOR = (82, 121, 111)
-FOOD_COLOR = (217, 119, 87)
-TEXT_COLOR = (38, 50, 56)
-BUTTON_COLOR = (82, 121, 111)
-BUTTON_HOVER = (65, 100, 91)
-OBSTACLE_COLOR = (120, 105, 90)
+# Warna Tema Rumput
+BACKGROUND = (225, 240, 210)
+BOARD_COLOR = (190, 220, 160)
+GRID_COLOR = (160, 195, 135)
+SNAKE_COLOR = (35, 100, 55)
+FOOD_COLOR = (255, 190, 60)
+TEXT_COLOR = (35, 65, 40)
+BUTTON_COLOR = (55, 125, 65)
+BUTTON_HOVER = (40, 100, 50)
+OBSTACLE_COLOR = (105, 75, 45)
 
 # Font
 title_font = pygame.font.SysFont("Arial", 34)
@@ -47,32 +56,18 @@ BOARD_HEIGHT = ROWS * CELL_SIZE
 # Penghalang pada papan permainan
 OBSTACLES = {
     # Bagian atas
-    (3, 3), (3, 4), (3, 5),
-    (3, 8), (3, 9), (3, 10),
-    (3, 14), (3, 15), (3, 16),
-
-    # Bagian tengah atas
-    (6, 2), (6, 3), (6, 4),
-    (6, 7), (6, 8), (6, 9),
-    (6, 12), (6, 13), (6, 14),
+    (3, 3),
 
     # Bagian tengah
-    (9, 5), (9, 6), (9, 7),
-    (9, 12), (9, 13), (9, 14),
-
-    # Bagian tengah bawah
-    (12, 2), (12, 3), (12, 4),
-    (12, 8), (12, 9), (12, 10),
-    (12, 15), (12, 16), (12, 17),
+    (9, 5), (9, 7),
 
     # Bagian bawah
-    (15, 5), (15, 6), (15, 7),
-    (15, 12), (15, 13), (15, 14),
+    (15, 6), (15, 7),
+    (15, 12), (15, 14),
 
     # Bagian paling bawah
-    (17, 2), (17, 3), (17, 4),
-    (17, 9), (17, 10), (17, 11),
-    (17, 15), (17, 16), (17, 17)
+    (17, 2), (17, 3),
+    (17, 15)
 }
 
 # Status permainan
@@ -144,15 +139,15 @@ def draw_panel():
 
 
 def draw_menu():
-    screen.fill(BACKGROUND)
+    screen.blit(BACKGROUND_IMAGE, (0, 0))
     draw_panel()
 
     draw_text(
-        "SNAKE GAME",
-        title_font,
-        FOOD_COLOR,
-        (WIDTH // 2, 179)
-    )
+    "SNAKE GAME",
+    title_font,
+    (0, 0, 0),
+    (WIDTH // 2, 179)
+)
 
     for name, rect in buttons.items():
         draw_button(name, rect)
@@ -166,7 +161,7 @@ def draw_menu():
 
 
 def draw_ai_menu():
-    screen.fill(BACKGROUND)
+    screen.blit(BACKGROUND_IMAGE, (0, 0))
     draw_panel()
 
     draw_text(
