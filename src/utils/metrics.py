@@ -9,6 +9,7 @@ HASIL_FILE = HASIL_DIR / "hasil-perbandingan.csv"
 KOLOM = [
     "algoritma",
     "skenario",
+    "percobaan",
     "waktu_pencarian_ms",
     "node_dieksplorasi",
     "panjang_jalur",
@@ -23,12 +24,13 @@ def record_search_metrics(
     success,
     algorithm="",
     scenario="",
+    percobaan="",
 ):
     """Simpan satu baris hasil pencarian ke tabel CSV perbandingan.
 
-    Parameter ``algorithm`` dan ``scenario`` opsional agar tanda tangan
-    awal tetap kompatibel. File dan header dibuat otomatis pada
-    pemanggilan pertama.
+    Parameter ``algorithm``, ``scenario``, dan ``percobaan`` opsional
+    agar tanda tangan awal tetap kompatibel. File dan header dibuat
+    otomatis pada pemanggilan pertama.
     """
     HASIL_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -44,6 +46,7 @@ def record_search_metrics(
             [
                 algorithm,
                 scenario,
+                percobaan,
                 round(elapsed_time, 3),
                 explored_nodes,
                 path_length,

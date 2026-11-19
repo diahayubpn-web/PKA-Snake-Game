@@ -49,9 +49,8 @@ def test_start_equal_goal():
     assert result["path_length"] == 0
 
 
-def test_start_blocked_returns_failure():
-    # Berbeda dari A* yang tetap mengizinkan start di blocked_cells.
+def test_start_is_allowed_even_if_listed_as_blocked():
     result = find_path((0, 0), (0, 2), {(0, 0)}, (3, 3))
 
-    assert result["path"] is None
-    assert result["success"] is False
+    assert result["path"] == [(0, 0), (0, 1), (0, 2)]
+    assert result["success"] is True

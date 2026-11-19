@@ -33,17 +33,23 @@ Dokumen ini digunakan untuk mencatat perkembangan nyata proyek Snake Game. Perba
 | 09 Nov | Carenitha | Tampilan menu dan mode permainan |
 | 09 Nov | Diah | Merge cabang anggota ke `feature/integration-testing` |
 | 19 Nov | Diah | Merge `main` dan `feature/bfs`; menambah tes BFS, tes perbandingan, pencatat metrik (`metrics.py`), `main.py`, dan tabel hasil CSV |
+| 19 Nov | Diah | BFS disamakan dengan A*: posisi start di `blocked_cells` diizinkan (atas kesepakatan Naisila) |
+| 19 Nov | Diah | Skenario perbandingan disesuaikan dengan proposal bagian 3.6 (4 skenario) dan setiap kasus diulang 3 kali |
 
 ## Hasil Pengujian Awal
 
-Perbandingan pada grid 20 x 20 dengan empat skenario (`docs/hasil-pengujian/hasil-perbandingan.csv`):
+Perbandingan pada grid 20 x 20, setiap kasus diulang 3 kali lalu dirata-rata (`docs/hasil-pengujian/hasil-perbandingan.csv`). Skenario mengikuti proposal bagian 3.6.
 
-| Skenario | Node BFS | Node A* | Hasil |
-|---|---|---|---|
-| papan-kosong | 377 | 33 | Jalur sama panjang (32 langkah), A* jauh lebih sedikit mengeksplorasi |
-| dengan-rintangan | 386 | 35 | Jalur sama panjang (34 langkah) |
-| tubuh-ular | 182 | 11 | Jalur sama panjang (10 langkah) |
-| makanan-terkunci | 395 | 395 | Keduanya gagal karena tidak ada jalur |
+| Skenario | Waktu BFS (ms) | Waktu A* (ms) | Node BFS | Node A* | Hasil |
+|---|---|---|---|---|---|
+| papan-kosong | 1,62 | 0,25 | 377 | 33 | Berhasil, jalur 32 langkah |
+| dengan-rintangan | 1,65 | 0,38 | 386 | 35 | Berhasil, jalur 34 langkah |
+| perubahan-makanan-dekat | 0,26 | 0,05 | 37 | 5 | Berhasil, jalur 4 langkah |
+| perubahan-makanan-jauh | 1,75 | 0,33 | 400 | 39 | Berhasil, jalur 38 langkah |
+| perubahan-tubuh-pendek | 0,70 | 0,08 | 186 | 11 | Berhasil, jalur 10 langkah |
+| perubahan-tubuh-panjang | 0,75 | 0,10 | 178 | 11 | Berhasil, jalur 10 langkah |
+
+Pola hasil: jalur yang ditemukan selalu sama panjang, tetapi A* mengeksplorasi jauh lebih sedikit node pada seluruh skenario yang berhasil.
 
 ## Catatan Keputusan Teknis
 
@@ -58,7 +64,6 @@ Keputusan berikut diterapkan pada implementasi saat ini (final setelah disepakat
 
 ## Perbedaan Perilaku yang Perlu Disepakati
 
-- BFS menolak start yang tercantum di `blocked_cells`, sedangkan A* mengizinkannya.
 - BFS hanya menerima `board_size` berbentuk pasangan (baris, kolom), sedangkan A* juga menerima bilangan bulat (papan persegi).
 
 Seragamkan atau sepakati bersama sebelum laporan akhir.
