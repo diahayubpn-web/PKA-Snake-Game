@@ -1,0 +1,9 @@
+algoritma,skenario,waktu_pencarian_ms,node_dieksplorasi,panjang_jalur,berhasil
+BFS,papan-kosong,1.574,377,32,True
+A*,papan-kosong,0.257,33,32,True
+BFS,dengan-rintangan,2.738,386,34,True
+A*,dengan-rintangan,0.51,35,34,True
+BFS,tubuh-ular,1.055,182,10,True
+A*,tubuh-ular,0.134,11,10,True
+BFS,makanan-terkunci,1.406,395,0,False
+A*,makanan-terkunci,2.877,395,0,False

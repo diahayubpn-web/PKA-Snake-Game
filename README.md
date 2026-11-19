@@ -39,7 +39,7 @@ BFS dan A* akan dibandingkan pada kondisi papan dan aturan permainan yang setara
 ## Struktur Repository
 
 ```text
-tubes-pbo-kelompok-10/
+PKA-Snake-Game/
 ├── README.md
 ├── CONTRIBUTING.md
 ├── requirements.txt
@@ -111,11 +111,11 @@ Proyek direncanakan mengikuti GDLC: Initiation, Pre-production, Production, Test
 ## Status Proyek
 
 - [x] Proposal proyek disusun.
-- [ ] Perancangan sistem dan algoritma difinalisasi.
-- [ ] Fitur dasar Snake Game dibuat.
-- [ ] BFS dan A* diimplementasikan.
-- [ ] Mode manual, AI BFS, dan AI A* diintegrasikan.
-- [ ] Pengujian dan perbandingan algoritma dilakukan.
+- [x] Perancangan sistem dan algoritma difinalisasi.
+- [x] Fitur dasar Snake Game dibuat.
+- [x] BFS dan A* diimplementasikan.
+- [x] Mode manual, AI BFS, dan AI A* diintegrasikan.
+- [x] Pengujian dan perbandingan algoritma dilakukan.
 - [ ] Laporan akhir dan presentasi disiapkan.
 
 ---
