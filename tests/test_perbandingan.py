@@ -10,7 +10,8 @@ import pytest
 
 from src.ai.astar import find_path as astar_find_path
 from src.ai.bfs import find_path as bfs_find_path
-from src.utils.metrics import HASIL_FILE, record_search_metrics
+from src.utils import metrics as metrics_module
+from src.utils.metrics import record_search_metrics
 
 BOARD_SIZE = (20, 20)
 JUMLAH_PERCOBAAN = 3
@@ -32,9 +33,13 @@ KASUS = [
 ]
 
 
-@pytest.fixture(scope="module", autouse=True)
-def tabel_hasil_baru():
-    HASIL_FILE.unlink(missing_ok=True)
+@pytest.fixture(autouse=True)
+def tabel_hasil_baru(tmp_path_factory, monkeypatch):
+    """Arahkan CSV hasil ke file sementara agar data tim tidak tertimpa."""
+    file_sementara = (
+        tmp_path_factory.mktemp("hasil") / "hasil-perbandingan.csv"
+    )
+    monkeypatch.setattr(metrics_module, "HASIL_FILE", file_sementara)
 
 
 def test_perbandingan_bfs_dan_astar():
@@ -45,6 +50,9 @@ def test_perbandingan_bfs_dan_astar():
                 start, goal, blocked, BOARD_SIZE
             )
 
+            panjang_bfs = len(hasil_bfs["path"]) - 1 if hasil_bfs["path"] else 0
+            panjang_astar = len(jalur_astar) - 1 if jalur_astar else 0
+
             assert hasil_bfs["success"] == metrik_astar["success"], nama
 
             if hasil_bfs["success"]:
@@ -52,12 +60,12 @@ def test_perbandingan_bfs_dan_astar():
                 assert hasil_bfs["path"][-1] == goal, nama
                 assert jalur_astar[0] == start, nama
                 assert jalur_astar[-1] == goal, nama
-                assert hasil_bfs["path_length"] == metrik_astar["path_length"], nama
+                assert panjang_bfs == panjang_astar, nama
 
             record_search_metrics(
                 hasil_bfs["elapsed_time"],
                 hasil_bfs["explored_nodes"],
-                hasil_bfs["path_length"],
+                panjang_bfs,
                 hasil_bfs["success"],
                 algorithm="BFS",
                 scenario=nama,
@@ -66,7 +74,7 @@ def test_perbandingan_bfs_dan_astar():
             record_search_metrics(
                 metrik_astar["elapsed_time"],
                 metrik_astar["explored_nodes"],
-                metrik_astar["path_length"],
+                panjang_astar,
                 metrik_astar["success"],
                 algorithm="A*",
                 scenario=nama,
