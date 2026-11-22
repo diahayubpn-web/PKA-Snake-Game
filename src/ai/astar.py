@@ -1,203 +1,105 @@
-"""Algoritma A* dengan heuristik Manhattan untuk pencarian jalur pada grid."""
+"""Implementasi algoritma A* (A-Star) dengan heuristik Manhattan Distance."""
 
-from heapq import heappop, heappush
-from itertools import count
-from time import perf_counter
-
-
-def manhattan_distance(position, goal):
-    """Menghitung jarak Manhattan antara dua koordinat (baris, kolom).
-
-    Heuristik ini sesuai untuk grid dengan gerakan empat arah dan biaya
-    setiap langkah yang sama.
-    """
-    row_distance = abs(position[0] - goal[0])
-    column_distance = abs(position[1] - goal[1])
-    return row_distance + column_distance
+import heapq
+import time
 
 
-def _normalize_board_size(board_size):
-    """Mengubah ukuran papan menjadi pasangan (jumlah_baris, jumlah_kolom)."""
-    if isinstance(board_size, int):
-        rows, columns = board_size, board_size
-    else:
-        try:
-            rows, columns = board_size
-        except (TypeError, ValueError):
-            raise ValueError(
-                "board_size harus berupa bilangan bulat atau pasangan (baris, kolom)."
-            ) from None
-
-    if (
-        not isinstance(rows, int)
-        or isinstance(rows, bool)
-        or not isinstance(columns, int)
-        or isinstance(columns, bool)
-        or rows <= 0
-        or columns <= 0
-    ):
-        raise ValueError("Ukuran baris dan kolom harus berupa bilangan bulat positif.")
-
-    return rows, columns
+def manhattan_distance(pos_a, pos_b):
+    """Menghitung jarak heuristik Manhattan h(n) = |r1 - r2| + |c1 - c2|."""
+    return abs(pos_a[0] - pos_b[0]) + abs(pos_a[1] - pos_b[1])
 
 
-def _normalize_position(position, name):
-    """Memastikan koordinat memiliki format (baris, kolom)."""
-    try:
-        row, column = position
-    except (TypeError, ValueError):
-        raise ValueError(f"{name} harus berupa pasangan (baris, kolom).") from None
-
-    if (
-        not isinstance(row, int)
-        or isinstance(row, bool)
-        or not isinstance(column, int)
-        or isinstance(column, bool)
-    ):
-        raise ValueError(f"Koordinat {name} harus berupa bilangan bulat.")
-
-    return row, column
+def get_neighbors(pos, rows, cols):
+    """Mengembalikan tetangga 4 arah (Atas, Bawah, Kiri, Kanan) di dalam grid."""
+    r, c = pos
+    directions = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+    neighbors = []
+    for dr, dc in directions:
+        nr, nc = r + dr, c + dc
+        if 0 <= nr < rows and 0 <= nc < cols:
+            neighbors.append((nr, nc))
+    return neighbors
 
 
-def _is_inside_board(position, rows, columns):
-    """Memeriksa apakah koordinat berada di dalam batas papan."""
-    row, column = position
-    return 0 <= row < rows and 0 <= column < columns
-
-
-def _reconstruct_path(came_from, current):
-    """Menyusun jalur dari posisi awal sampai posisi tujuan."""
-    path = [current]
-
-    while current in came_from:
-        current = came_from[current]
+def reconstruct_path(came_from, start, goal):
+    """Menyusun kembali rute optimal dari start ke goal."""
+    path = []
+    current = goal
+    while current is not None:
         path.append(current)
-
+        if current == start:
+            break
+        current = came_from.get(current)
     path.reverse()
-    return path
+    return path if path and path[0] == start else []
 
 
-def find_path(start, goal, blocked_cells, board_size):
-    """Mencari jalur terpendek menggunakan algoritma A*.
-
-    Args:
-        start: Koordinat awal dalam format (baris, kolom).
-        goal: Koordinat tujuan dalam format (baris, kolom).
-        blocked_cells: Kumpulan/list koordinat yang tidak boleh dilewati.
-        board_size: Ukuran papan berbentuk integer (grid persegi) atau
-            pasangan (jumlah_baris, jumlah_kolom).
-
-    Returns:
-        tuple: (path, metrics).
-            path adalah list koordinat dari start sampai goal, termasuk
-            kedua titik tersebut. Jika jalur tidak ditemukan, path bernilai None.
-            metrics berisi elapsed_time (milidetik), explored_nodes,
-            path_length (jumlah langkah), dan success.
-
-    Catatan:
-        Gerakan hanya diizinkan ke atas, bawah, kiri, dan kanan. Setiap
-        gerakan memiliki biaya 1. Posisi start tetap diizinkan meskipun
-        tercantum dalam blocked_cells, karena posisi tersebut ditempati
-        kepala ular saat pencarian dimulai.
-    """
-    start_time = perf_counter()
-
-    rows, columns = _normalize_board_size(board_size)
-    start = _normalize_position(start, "start")
-    goal = _normalize_position(goal, "goal")
-
-    if not _is_inside_board(start, rows, columns):
-        raise ValueError("Koordinat start berada di luar batas papan.")
-    if not _is_inside_board(goal, rows, columns):
-        raise ValueError("Koordinat goal berada di luar batas papan.")
-
-    blocked = {
-        _normalize_position(cell, "blocked_cells")
-        for cell in blocked_cells
-    }
-    blocked.discard(start)
-
-    explored_nodes = 0
-
-    def build_result(path):
-        elapsed_time = (perf_counter() - start_time) * 1000
-        metrics = {
-            "elapsed_time": elapsed_time,
-            "explored_nodes": explored_nodes,
-            "path_length": len(path) - 1 if path is not None else 0,
-            "success": path is not None,
-        }
-        return path, metrics
+def find_path(start, goal, blocked, grid_size):
+    """Mencari jalur terpendek menggunakan A* berdasarkan f(n) = g(n) + h(n)."""
+    rows, cols = grid_size
+    start_time = time.perf_counter()
 
     if start == goal:
-        return build_result([start])
+        elapsed_ms = (time.perf_counter() - start_time) * 1000.0
+        return [start], {
+            "explored_nodes": 1,
+            "elapsed_time": elapsed_ms,
+            "success": True,
+        }
 
     if goal in blocked:
-        return build_result(None)
+        elapsed_ms = (time.perf_counter() - start_time) * 1000.0
+        return [], {
+            "explored_nodes": 0,
+            "elapsed_time": elapsed_ms,
+            "success": False,
+        }
 
-    # Elemen heap: (f_score, h_score, urutan, posisi, g_score).
-    # Counter mencegah heap membandingkan koordinat saat prioritas sama.
-    open_set = []
-    sequence = count()
-    start_h = manhattan_distance(start, goal)
-    heappush(open_set, (start_h, start_h, next(sequence), start, 0))
+    open_heap = []
+    initial_h = manhattan_distance(start, goal)
+    counter = 0
+    heapq.heappush(open_heap, (initial_h, initial_h, counter, start))
 
-    came_from = {}
+    came_from = {start: None}
     g_score = {start: 0}
+    closed_set = set()
+    explored_nodes = 0
 
-    # Urutan tetangga dibuat konsisten agar hasil pengujian deterministik.
-    directions = (
-        (-1, 0),  # atas
-        (1, 0),   # bawah
-        (0, -1),  # kiri
-        (0, 1),   # kanan
-    )
+    while open_heap:
+        _, _, _, current = heapq.heappop(open_heap)
 
-    while open_set:
-        _, _, _, current, current_g = heappop(open_set)
-
-        # Lewati entri lama jika posisi tersebut sudah memiliki g_score
-        # yang lebih baik.
-        if current_g != g_score.get(current):
+        if current in closed_set:
             continue
 
+        closed_set.add(current)
         explored_nodes += 1
 
         if current == goal:
-            return build_result(_reconstruct_path(came_from, current))
+            elapsed_ms = (time.perf_counter() - start_time) * 1000.0
+            path = reconstruct_path(came_from, start, goal)
+            return path, {
+                "explored_nodes": explored_nodes,
+                "elapsed_time": elapsed_ms,
+                "success": True,
+            }
 
-        current_row, current_column = current
-
-        for row_step, column_step in directions:
-            neighbor = (
-                current_row + row_step,
-                current_column + column_step,
-            )
-
-            if not _is_inside_board(neighbor, rows, columns):
-                continue
-            if neighbor in blocked:
+        for nxt in get_neighbors(current, rows, cols):
+            if nxt in blocked or nxt in closed_set:
                 continue
 
-            tentative_g = current_g + 1
+            tentative_g = g_score[current] + 1
 
-            if tentative_g >= g_score.get(neighbor, float("inf")):
-                continue
+            if tentative_g < g_score.get(nxt, float("inf")):
+                came_from[nxt] = current
+                g_score[nxt] = tentative_g
+                h_val = manhattan_distance(nxt, goal)
+                f_val = tentative_g + h_val
+                counter += 1
+                heapq.heappush(open_heap, (f_val, h_val, counter, nxt))
 
-            came_from[neighbor] = current
-            g_score[neighbor] = tentative_g
-            heuristic = manhattan_distance(neighbor, goal)
-            f_score = tentative_g + heuristic
-
-            heappush(
-                open_set,
-                (
-                    f_score,
-                    heuristic,
-                    next(sequence),
-                    neighbor,
-                    tentative_g,
-                ),
-            )
-
-    return build_result(None)
+    elapsed_ms = (time.perf_counter() - start_time) * 1000.0
+    return [], {
+        "explored_nodes": explored_nodes,
+        "elapsed_time": elapsed_ms,
+        "success": False,
+    }
