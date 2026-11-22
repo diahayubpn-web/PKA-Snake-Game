@@ -1,658 +1,1123 @@
+"""
+Snake Pathfinder - UI BFS vs A* (Alur Bergantian 1-per-1 + Replay 2 Layar)
+1. Layar 1 - Menu Start: Judul "SNAKE GAME", ikon ular pixel, tombol START.
+2. Layar 2 - Pilih Algoritma + Pengaturan: BFS & A*, Jumlah Makanan, Jumlah Rintangan, NEXT.
+3. Layar 3 - Papan Permainan:
+   - Papan dimulai bersih (hanya ular). Pemain menaruh sendiri Makanan & Dinding.
+   - BFS berjalan menghabiskan makanan sesuai urutan nomor (1 -> 2 -> 3), sedangkan A*
+     memilih makanan terdekat berikutnya sejak awal berdasarkan heuristik Manhattan
+     (misal 3 -> 1 -> 2) dengan perlindungan anti-buntu hingga semua makanan habis.
+   - Setelah kedua algoritma selesai dijalankan pada peta yang sama, tombol "HASIL"
+     aktif untuk membuka tabel perbandingan.
+4. Layar 4 - Hasil Perbandingan: Tabel gabungan BFS vs A* + tombol "LIHAT 2 LAYAR" & "MAIN LAGI".
+5. Layar 5 - Replay 2 Layar (BFS vs A*): Memutar ulang & membandingkan visual jalur
+   BFS dan A* secara berdampingan pada peta yang sama.
+"""
 
-import pygame
 import sys
-import random
+import pygame
 
+from src.ai.astar import find_path as astar_find_path, manhattan_distance
 from src.ai.bfs import find_path as bfs_find_path
-from src.ai.astar import find_path as astar_find_path
+from src.game.board import Board
+from src.game.food import Food
+from src.game.snake import Snake
+from src.utils.metrics import record_search_metrics
 
 pygame.init()
 
-# Ukuran layar
-WIDTH = 1100
-HEIGHT = 600
+WIDTH = 1220
+HEIGHT = 740
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
-pygame.display.set_caption("Snake Game")
-
-# Load background menu
-BACKGROUND_IMAGE = pygame.image.load(
-    "assets/images/menu_bg.jpg"
-).convert()
-
-BACKGROUND_IMAGE = pygame.transform.scale(
-    BACKGROUND_IMAGE, (WIDTH, HEIGHT)
-)
+pygame.display.set_caption("Snake Game | BFS vs A* Pathfinder")
 
 clock = pygame.time.Clock()
 
-# Warna Earth Tone
-# Warna Tema Rumput
-BACKGROUND = (225, 240, 210)
-BOARD_COLOR = (190, 220, 160)
-GRID_COLOR = (160, 195, 135)
-SNAKE_COLOR = (35, 100, 55)
-FOOD_COLOR = (255, 190, 60)
-TEXT_COLOR = (35, 65, 40)
-BUTTON_COLOR = (55, 125, 65)
-BUTTON_HOVER = (40, 100, 50)
-OBSTACLE_COLOR = (105, 75, 45)
+# Palet warna
+BACKGROUND = (246, 243, 236)
+BOARD_COLOR = (255, 252, 245)
+PANEL_COLOR = (241, 235, 222)
+STEPPER_BG = (225, 232, 218)
+GRID_COLOR = (218, 211, 198)
+SNAKE_DARK = (29, 64, 52)
+SNAKE_COLOR = (84, 121, 102)
+SNAKE_LIGHT = (142, 184, 114)
+FOOD_COLOR = (220, 119, 84)
+FOOD_QUEUE_COLOR = (242, 186, 158)
+OBSTACLE_COLOR = (66, 42, 28)
+TEXT_COLOR = (43, 58, 52)
+MUTED = (118, 119, 109)
+BUTTON_COLOR = (84, 121, 102)
+BUTTON_HOVER = (64, 98, 81)
+ACCENT_ORANGE = (220, 119, 84)
+WHITE = (255, 255, 255)
+DISABLED_COLOR = (195, 189, 176)
+PATH_BFS_COLOR = (205, 224, 230)
+PATH_ASTAR_COLOR = (232, 218, 190)
 
 # Font
-title_font = pygame.font.SysFont("Arial", 34)
-button_font = pygame.font.SysFont("Arial", 16)
-small_font = pygame.font.SysFont("Arial", 15)
+hero_font = pygame.font.SysFont("Arial", 54, bold=True)
+title_font = pygame.font.SysFont("Arial", 40, bold=True)
+heading_font = pygame.font.SysFont("Arial", 24, bold=True)
+subhead_font = pygame.font.SysFont("Arial", 17, bold=True)
+button_font = pygame.font.SysFont("Arial", 18, bold=True)
+small_btn_font = pygame.font.SysFont("Arial", 14, bold=True)
+body_font = pygame.font.SysFont("Arial", 16)
+small_font = pygame.font.SysFont("Arial", 13)
+mono_font = pygame.font.SysFont("Consolas", 13)
 
-# Papan permainan
+# Grid permainan
 ROWS = 20
 COLS = 20
-CELL_SIZE = 20
+START_SNAKE = [(10, 4), (10, 3), (10, 2)]
 
-BOARD_X = 50
-BOARD_Y = 110
-
-BOARD_WIDTH = COLS * CELL_SIZE
-BOARD_HEIGHT = ROWS * CELL_SIZE
-
-# Penghalang pada papan permainan
-OBSTACLES = {
-    # Bagian atas
-    (3, 3),
-
-    # Bagian tengah
-    (9, 5), (9, 7),
-
-    # Bagian bawah
-    (15, 6), (15, 7),
-    (15, 12), (15, 14),
-
-    # Bagian paling bawah
-    (17, 2), (17, 3),
-    (17, 15)
-}
-
-# Posisi makanan khusus mode AI
-AI_FOOD_POSITIONS = [
-    (5, 5),
-    (5, 15),
-    (10, 18),
-    (16, 10),
-    (18, 18)
-]
-
-ai_food_index = 0
-
-# Status permainan
-running = True
+# State utama: MENU -> CONFIG -> PLAYING -> RESULTS -> REPLAY_DUAL
 state = "MENU"
-mode = ""
-score = 0
-game_over = False
+running = True
 
-# Ular dan makanan
-snake = [(10, 10), (10, 9), (10, 8)]
-direction = (0, 1)
-next_direction = direction
-food = (5, 5)
+first_algo = "BFS"          # Algoritma pertama yang dipilih di Layar 2 ("BFS" | "A*")
+current_algo = "BFS"        # Algoritma yang sedang aktif di Layar 3
+placement_mode = "FOOD"     # "FOOD" | "WALL" | "ERASE"
 
+food_count = 3
+obstacle_count = 1
+
+board = Board(ROWS, COLS)
+food_mgr = Food()
+snake = Snake(START_SNAKE)
+
+# Menyimpan urutan asli makanan yang ditaruh pemain agar reset / ganti algoritma tetap identik
+original_food_order = []
+
+paused = True
+round_done = False
 move_timer = 0
-MOVE_DELAY = 500
+MOVE_DELAY = 150
+trial_counter = 0
 
-# Menyimpan jalur dan hasil pengukuran AI
-ai_path = []
-ai_path_index = 1
-ai_metrics = {}
-
-# Tombol menu
-buttons = {
-    "Player Mode": pygame.Rect(452, 237, 195, 46),
-    "AI Mode": pygame.Rect(452, 307, 195, 46),
-    "Settings": pygame.Rect(452, 377, 195, 46),
-    "Quit": pygame.Rect(452, 447, 195, 46)
+active_run = {
+    "path": [],
+    "step_idx": 0,
+    "food_idx": 0,
+    "time_ms": 0.0,
+    "nodes": 0,
+    "steps": 0,
+    "finished": False,
+    "success": False,
+    "trail": [START_SNAKE[0]],
+    "ordered_foods": [],
 }
 
-ai_buttons = {
-    "BFS": pygame.Rect(452, 270, 195, 46),
-    "A*": pygame.Rect(452, 340, 195, 46),
-    "Back": pygame.Rect(452, 410, 195, 46)
-}
+# Menyimpan hasil pada peta saat ini untuk perbandingan langsung BFS vs A*
+map_results = {"BFS": None, "A*": None}
+# Menyimpan data replay tiap algoritma untuk tampilan 2 layar setelah hasil
+algo_replays = {"BFS": None, "A*": None}
 
-back_button = pygame.Rect(452, 410, 195, 46)
+# State untuk Layar 5 - Replay 2 Layar (BFS vs A*)
+replay_paused = False
+replay_timer = 0
+replay_step = 0
+replay_max_steps = 0
 
+tracking_history = []
+status_message = ""
+
+# ------------------------------------------------------------
+# Koordinat Tombol & Panel
+# ------------------------------------------------------------
+
+# Layar 1 - Menu Start
+start_button = pygame.Rect(WIDTH // 2 - 165, 425, 330, 68)
+
+# Layar 2 - Pilih Algoritma + Pengaturan
+bfs_choice_btn = pygame.Rect(WIDTH // 2 - 260, 215, 240, 76)
+astar_choice_btn = pygame.Rect(WIDTH // 2 + 20, 215, 240, 76)
+
+food_minus_btn = pygame.Rect(WIDTH // 2 + 25, 330, 46, 44)
+food_plus_btn = pygame.Rect(WIDTH // 2 + 175, 330, 46, 44)
+obs_minus_btn = pygame.Rect(WIDTH // 2 + 25, 395, 46, 44)
+obs_plus_btn = pygame.Rect(WIDTH // 2 + 175, 395, 46, 44)
+
+next_button = pygame.Rect(WIDTH // 2 - 260, 480, 520, 64)
+config_back_btn = pygame.Rect(60, 650, 140, 42)
+
+# Layar 3 - Papan Permainan
+LEFT_PANEL = pygame.Rect(34, 82, 260, 496)
+BOARD_X = 345
+BOARD_Y = 82
+CELL_SIZE = 25
+
+RIGHT_X = 945
+RIGHT_W = 240
+
+taro_makan_btn = pygame.Rect(RIGHT_X, 90, RIGHT_W, 52)
+taro_dinding_btn = pygame.Rect(RIGHT_X, 154, RIGHT_W, 52)
+hapus_sel_btn = pygame.Rect(RIGHT_X, 218, RIGHT_W, 44)
+
+stop_button = pygame.Rect(RIGHT_X, 286, RIGHT_W, 58)
+go_button = pygame.Rect(RIGHT_X, 356, RIGHT_W, 58)
+
+next_algo_btn = pygame.Rect(RIGHT_X, 434, RIGHT_W, 48)
+reset_round_btn = pygame.Rect(RIGHT_X, 496, 114, 44)
+hasil_table_btn = pygame.Rect(RIGHT_X + 126, 496, 114, 44)
+
+# Layar 4 - Hasil Perbandingan
+view_dual_results_btn = pygame.Rect(WIDTH // 2 - 330, 585, 310, 58)
+again_button = pygame.Rect(WIDTH // 2 + 20, 585, 310, 58)
+
+# Layar 5 - Replay 2 Layar (BFS vs A*)
+replay_toggle_btn = pygame.Rect(WIDTH // 2 - 355, 645, 220, 48)
+replay_restart_btn = pygame.Rect(WIDTH // 2 - 110, 645, 220, 48)
+replay_back_btn = pygame.Rect(WIDTH // 2 + 135, 645, 220, 48)
+
+
+# ------------------------------------------------------------
+# Helper Gambar
+# ------------------------------------------------------------
 
 def draw_text(text, font, color, center):
-    image = font.render(text, True, color)
-    rect = image.get_rect(center=center)
-    screen.blit(image, rect)
+    img = font.render(str(text), True, color)
+    rect = img.get_rect(center=center)
+    screen.blit(img, rect)
 
 
-def draw_button(text, rect):
-    color = BUTTON_HOVER if rect.collidepoint(
-        pygame.mouse.get_pos()
-    ) else BUTTON_COLOR
-
-    pygame.draw.rect(screen, color, rect)
-    pygame.draw.rect(screen, GRID_COLOR, rect, 1)
-
-    draw_text(text, button_font, BACKGROUND, rect.center)
+def draw_left_text(text, font, color, pos):
+    img = font.render(str(text), True, color)
+    screen.blit(img, pos)
 
 
-def draw_panel():
-    pygame.draw.rect(
-        screen,
-        BOARD_COLOR,
-        pygame.Rect(352, 135, 395, 395)
+def draw_button(text, rect, enabled=True, selected=False, custom_bg=None, custom_fg=WHITE, font_obj=button_font):
+    mouse_pos = pygame.mouse.get_pos()
+    if not enabled:
+        bg = DISABLED_COLOR
+    elif custom_bg is not None:
+        bg = custom_bg
+    elif selected:
+        bg = ACCENT_ORANGE
+    elif rect.collidepoint(mouse_pos):
+        bg = BUTTON_HOVER
+    else:
+        bg = BUTTON_COLOR
+
+    pygame.draw.rect(screen, (224, 218, 206), rect.move(0, 3), border_radius=14)
+    pygame.draw.rect(screen, bg, rect, border_radius=14)
+    pygame.draw.rect(screen, GRID_COLOR, rect, width=1, border_radius=14)
+    draw_text(text, font_obj, custom_fg, rect.center)
+
+
+def draw_panel(rect, bg=PANEL_COLOR, radius=14):
+    pygame.draw.rect(screen, (230, 224, 212), rect.move(0, 4), border_radius=radius)
+    pygame.draw.rect(screen, bg, rect, border_radius=radius)
+    pygame.draw.rect(screen, GRID_COLOR, rect, width=1, border_radius=radius)
+
+
+def draw_pixel_snake_logo(center_x, top_y):
+    """Menggambar ilustrasi ular pixel pada layar utama."""
+    px = 9
+    blocks = [
+        (0, 2, SNAKE_DARK), (0, 3, SNAKE_COLOR),
+        (1, 3, SNAKE_LIGHT), (2, 3, SNAKE_COLOR), (3, 3, SNAKE_DARK),
+        (3, 2, SNAKE_LIGHT), (4, 2, SNAKE_COLOR), (5, 2, SNAKE_LIGHT),
+        (6, 2, SNAKE_COLOR), (6, 3, SNAKE_DARK), (7, 3, SNAKE_COLOR),
+        (8, 3, SNAKE_LIGHT), (8, 2, SNAKE_COLOR), (8, 1, SNAKE_DARK),
+        (9, 0, SNAKE_COLOR), (10, 0, SNAKE_COLOR), (11, 0, SNAKE_DARK),
+        (9, 1, SNAKE_LIGHT), (10, 1, SNAKE_COLOR), (11, 1, SNAKE_COLOR),
+        (9, 2, SNAKE_DARK), (10, 2, SNAKE_DARK),
+    ]
+    start_x = center_x - (13 * px) // 2
+    for col, row, color in blocks:
+        pygame.draw.rect(
+            screen,
+            color,
+            (start_x + col * px, top_y + row * px, px, px),
+        )
+    pygame.draw.rect(screen, (20, 30, 25), (start_x + 10 * px + 2, top_y + 2, 4, 4))
+    pygame.draw.rect(screen, ACCENT_ORANGE, (start_x + 12 * px, top_y + px + 2, px, 3))
+    pygame.draw.rect(screen, ACCENT_ORANGE, (start_x + 13 * px, top_y + px - 1, 4, 3))
+    pygame.draw.rect(screen, ACCENT_ORANGE, (start_x + 13 * px, top_y + px + 5, 4, 3))
+
+
+# ------------------------------------------------------------
+# Logika Simulasi Bergantian & Pencarian Aman Anti-Buntu
+# ------------------------------------------------------------
+
+def reset_active_run():
+    active_run["path"] = []
+    active_run["step_idx"] = 0
+    active_run["food_idx"] = 0
+    active_run["time_ms"] = 0.0
+    active_run["nodes"] = 0
+    active_run["steps"] = 0
+    active_run["finished"] = False
+    active_run["success"] = False
+    active_run["trail"] = [START_SNAKE[0]]
+    active_run["ordered_foods"] = list(food_mgr.items)
+
+
+def _run_search(algo_name, start, goal, blocked):
+    if algo_name == "BFS":
+        res = bfs_find_path(start, goal, blocked, (ROWS, COLS))
+        return (
+            res.get("path") or [],
+            res.get("elapsed_time", 0.0),
+            res.get("explored_nodes", 0),
+            res.get("success", False),
+        )
+    path, met = astar_find_path(start, goal, blocked, (ROWS, COLS))
+    return (
+        path or [],
+        met.get("elapsed_time", 0.0),
+        met.get("explored_nodes", 0),
+        met.get("success", False),
     )
 
-    pygame.draw.rect(
-        screen,
-        GRID_COLOR,
-        pygame.Rect(352, 135, 395, 395),
-        1
+
+def _simulate_body_after_path(current_segments, path):
+    """Memprediksi posisi tubuh ular setelah memakan makanan di ujung `path`."""
+    segs = list(current_segments)
+    for idx in range(1, len(path)):
+        segs.insert(0, path[idx])
+        if idx < len(path) - 1:
+            segs.pop()
+    return segs
+
+
+def compute_segment():
+    """
+    - BFS: Mengambil makanan sesuai urutan nomor (1 -> 2 -> 3), namun menunda target
+      jika masuk ke kantong buntu yang mengurung ular.
+    - A* : Selalu memilih makanan terdekat berikutnya sejak langkah pertama berdasarkan
+      heuristik Manhattan distance terkecil (misal 3 -> 1 -> 2) dengan jalur keluar aman.
+    """
+    if active_run["food_idx"] >= len(food_mgr.items):
+        active_run["path"] = []
+        active_run["step_idx"] = 0
+        active_run["finished"] = True
+        active_run["success"] = True
+        return True
+
+    blocked_now = set(board.obstacles) | set(snake.segments[1:-1])
+    remaining_indices = list(range(active_run["food_idx"], len(food_mgr.items)))
+
+    if current_algo == "A*":
+        remaining_indices.sort(
+            key=lambda idx: manhattan_distance(snake.head, food_mgr.items[idx])
+        )
+
+    chosen_idx = None
+    chosen_result = None
+
+    for idx in remaining_indices:
+        candidate_goal = food_mgr.items[idx]
+        path, t_ms, nodes, ok = _run_search(current_algo, snake.head, candidate_goal, blocked_now)
+        if not ok:
+            continue
+
+        others = [food_mgr.items[j] for j in remaining_indices if j != idx]
+        if others:
+            future_segs = _simulate_body_after_path(snake.segments, path)
+            future_blocked = set(board.obstacles) | set(future_segs[1:-1])
+            has_escape = any(
+                _run_search("A*", future_segs[0], nxt_goal, future_blocked)[3]
+                for nxt_goal in others
+            )
+            if not has_escape:
+                if chosen_result is None:
+                    chosen_idx = idx
+                    chosen_result = (path, t_ms, nodes, ok)
+                continue
+
+        chosen_idx = idx
+        chosen_result = (path, t_ms, nodes, ok)
+        break
+
+    if chosen_result is None:
+        active_run["path"] = []
+        active_run["step_idx"] = 0
+        active_run["finished"] = True
+        active_run["success"] = False
+        return False
+
+    if chosen_idx != active_run["food_idx"]:
+        cur = active_run["food_idx"]
+        food_mgr.items[cur], food_mgr.items[chosen_idx] = (
+            food_mgr.items[chosen_idx],
+            food_mgr.items[cur],
+        )
+
+    active_run["ordered_foods"] = list(food_mgr.items)
+    path, t_ms, nodes, ok = chosen_result
+    active_run["path"] = path
+    active_run["step_idx"] = 0
+    active_run["time_ms"] += t_ms
+    active_run["nodes"] += nodes
+    active_run["success"] = ok
+    return ok
+
+
+def initialize_empty_arena():
+    """Memulai papan bersih (hanya ular) agar pemain menaruh sendiri makanan & dinding."""
+    global current_algo, placement_mode, original_food_order
+    current_algo = first_algo
+    placement_mode = "FOOD"
+    board.clear()
+    food_mgr.clear()
+    original_food_order = []
+    map_results["BFS"] = None
+    map_results["A*"] = None
+    algo_replays["BFS"] = None
+    algo_replays["A*"] = None
+    prepare_round_paths(auto_start=False)
+
+
+def prepare_round_paths(auto_start=False):
+    """Menyiapkan ulang posisi ular di titik awal untuk menjalankan `current_algo`."""
+    global paused, round_done, move_timer, status_message
+
+    snake.reset()
+    if original_food_order:
+        food_mgr.set_foods(list(original_food_order))
+    else:
+        food_mgr.reset_progress()
+
+    paused = not auto_start
+    round_done = False
+    move_timer = 0
+    reset_active_run()
+
+    if not food_mgr.items:
+        status_message = (
+            f"Papan kosong: klik 'Taro Makan' (0/{food_count}) & 'Taro Dinding' (0/{obstacle_count}) di grid."
+        )
+        return
+
+    ok = compute_segment()
+    if not ok:
+        round_done = True
+        status_message = "Jalur tertutup dinding! Hapus/geser dinding agar semua makanan bisa dijangkau."
+    elif auto_start:
+        status_message = f"[{current_algo}] Berjalan menghabiskan semua {len(food_mgr.items)} makanan..."
+    else:
+        status_message = (
+            f"Giliran {current_algo} | Makanan ({len(food_mgr.items)}/{food_count}) | "
+            f"Dinding ({len(board.obstacles)}/{obstacle_count}). Klik GO untuk mulai."
+        )
+
+
+def complete_algo_run_and_record():
+    """Dipanggil saat `current_algo` selesai menghabiskan semua makanan."""
+    global round_done, paused, trial_counter, status_message
+
+    if round_done:
+        return
+    round_done = True
+    paused = True
+    trial_counter += 1
+
+    map_results[current_algo] = {
+        "time": active_run["time_ms"],
+        "cost": active_run["steps"],
+        "nodes": active_run["nodes"],
+        "path_length": active_run["steps"],
+        "success": active_run["success"],
+    }
+
+    algo_replays[current_algo] = {
+        "trail": list(active_run["trail"]),
+        "foods": list(active_run["ordered_foods"]),
+        "time_ms": active_run["time_ms"],
+        "cost": active_run["steps"],
+        "nodes": active_run["nodes"],
+        "path_length": active_run["steps"],
+    }
+
+    record_search_metrics(
+        active_run["time_ms"],
+        active_run["nodes"],
+        active_run["steps"],
+        active_run["success"],
+        algorithm=current_algo,
+        scenario=f"{len(food_mgr.items)}mkn-{len(board.obstacles)}obs",
+        percobaan=trial_counter,
     )
 
+    tracking_history.insert(
+        0,
+        f"#{trial_counter:02d} [{current_algo}] ({len(food_mgr.items)} mkn, {len(board.obstacles)} dinding) | "
+        f"Waktu: {active_run['time_ms'] / 1000.0:.4f}s | Cost: {active_run['steps']} | Node: {active_run['nodes']}",
+    )
+
+    other_algo = "A*" if current_algo == "BFS" else "BFS"
+    if map_results[other_algo] is None:
+        status_message = (
+            f"{current_algo} Selesai! Klik 'Lanjut {other_algo}' untuk menguji {other_algo} di peta yang sama."
+        )
+    else:
+        status_message = "BFS & A* selesai pada peta yang sama! Klik 'HASIL' untuk tabel perbandingan."
+
+
+def step_simulation():
+    if paused or round_done or not food_mgr.items or active_run["finished"]:
+        return
+
+    path = active_run["path"]
+    goal = food_mgr.items[active_run["food_idx"]]
+
+    if active_run["step_idx"] + 1 < len(path):
+        active_run["step_idx"] += 1
+        next_pos = path[active_run["step_idx"]]
+        will_eat = next_pos == goal
+        moved = snake.move_to(next_pos, board, eat=will_eat)
+        if not moved:
+            active_run["finished"] = True
+            active_run["success"] = False
+            complete_algo_run_and_record()
+            return
+        active_run["steps"] += 1
+        active_run["trail"].append(next_pos)
+
+        if will_eat:
+            active_run["food_idx"] += 1
+            if active_run["food_idx"] >= len(food_mgr.items):
+                active_run["finished"] = True
+                active_run["success"] = True
+                complete_algo_run_and_record()
+            else:
+                if not compute_segment():
+                    complete_algo_run_and_record()
+    else:
+        active_run["finished"] = True
+        complete_algo_run_and_record()
+
+
+# ------------------------------------------------------------
+# Layar 1 - Menu Start
+# ------------------------------------------------------------
 
 def draw_menu():
-    screen.blit(BACKGROUND_IMAGE, (0, 0))
-    draw_panel()
-
-    draw_text(
-    "SNAKE GAME",
-    title_font,
-    (0, 0, 0),
-    (WIDTH // 2, 179)
-)
-
-    for name, rect in buttons.items():
-        draw_button(name, rect)
-
-    draw_text(
-        "Click a button to start",
-        button_font,
-        TEXT_COLOR,
-        (WIDTH // 2, 510)
-    )
-
-
-def draw_ai_menu():
-    screen.blit(BACKGROUND_IMAGE, (0, 0))
-    draw_panel()
-
-    draw_text(
-        "AI MODE",
-        title_font,
-        FOOD_COLOR,
-        (WIDTH // 2, 185)
-    )
-
-    for name, rect in ai_buttons.items():
-        draw_button(name, rect)
-
-
-def draw_settings():
     screen.fill(BACKGROUND)
-    draw_panel()
 
-    draw_text(
-        "SETTINGS",
-        title_font,
-        FOOD_COLOR,
-        (WIDTH // 2, 185)
-    )
+    snake_surf = hero_font.render("SNAKE ", True, SNAKE_DARK)
+    game_surf = hero_font.render("GAME", True, ACCENT_ORANGE)
+    total_w = snake_surf.get_width() + game_surf.get_width()
+    start_x = WIDTH // 2 - total_w // 2
+    screen.blit(snake_surf, (start_x, 220))
+    screen.blit(game_surf, (start_x + snake_surf.get_width(), 220))
 
-    draw_text(
-        "Game Controls",
-        button_font,
-        TEXT_COLOR,
-        (WIDTH // 2, 275)
-    )
+    draw_pixel_snake_logo(WIDTH // 2, 315)
 
-    draw_text(
-        "Arrow Keys : Move Snake",
-        small_font,
-        TEXT_COLOR,
-        (WIDTH // 2, 315)
-    )
-
-    draw_text(
-        "ESC : Back to Menu",
-        small_font,
-        TEXT_COLOR,
-        (WIDTH // 2, 345)
-    )
-
-    draw_button("Back", back_button)
-
-def reset_game():
-    global snake, direction, next_direction
-    global food, score, game_over, move_timer
-    global ai_path, ai_path_index, ai_food_index
-
-    snake = [(10, 10), (10, 9), (10, 8)]
-    direction = (0, 1)
-    next_direction = direction
-
-    score = 0
-    game_over = False
-    move_timer = 0
-
-    ai_food_index = 0
-
-    if mode in ("BFS", "A*"):
-        food = AI_FOOD_POSITIONS[ai_food_index]
-    else:
-        food = new_food()
-
-    ai_path = []
-    ai_path_index = 1
+    draw_button("START", start_button)
+    draw_text("Pilih algoritma untuk memulai", body_font, MUTED, (WIDTH // 2, 520))
 
 
+# ------------------------------------------------------------
+# Layar 2 - Pilih Algoritma + Pengaturan
+# ------------------------------------------------------------
 
-def new_food():
-    empty_cells = [
-        (row, col)
-        for row in range(ROWS)
-        for col in range(COLS)
-        if (row, col) not in snake and (row, col) not in OBSTACLES
-    ]
+def draw_config():
+    screen.fill(BACKGROUND)
+    draw_panel(pygame.Rect(180, 65, WIDTH - 360, 600), BOARD_COLOR, radius=20)
 
-    if not empty_cells:
-        return None
+    draw_text("PILIH ALGORITMA", title_font, SNAKE_DARK, (WIDTH // 2, 145))
 
-    return random.choice(empty_cells)
+    draw_button("BFS", bfs_choice_btn, selected=(first_algo == "BFS"))
+    draw_button("A*", astar_choice_btn, selected=(first_algo == "A*"))
+
+    # Stepper Jumlah Makanan
+    draw_left_text("Jumlah Makanan", heading_font, TEXT_COLOR, (WIDTH // 2 - 255, 338))
+    draw_button("-", food_minus_btn)
+    pygame.draw.rect(screen, STEPPER_BG, (WIDTH // 2 + 83, 330, 80, 44), border_radius=10)
+    draw_text(food_count, button_font, TEXT_COLOR, (WIDTH // 2 + 123, 352))
+    draw_button("+", food_plus_btn)
+
+    # Stepper Jumlah Rintangan
+    draw_left_text("Jumlah Rintangan", heading_font, TEXT_COLOR, (WIDTH // 2 - 255, 403))
+    draw_button("-", obs_minus_btn)
+    pygame.draw.rect(screen, STEPPER_BG, (WIDTH // 2 + 83, 395, 80, 44), border_radius=10)
+    draw_text(obstacle_count, button_font, TEXT_COLOR, (WIDTH // 2 + 123, 417))
+    draw_button("+", obs_plus_btn)
+
+    draw_button("NEXT", next_button)
+    draw_button("KEMBALI", config_back_btn, font_obj=small_btn_font)
 
 
-def get_ai_path():
-    global ai_metrics
+# ------------------------------------------------------------
+# Layar 3 - Papan Permainan
+# ------------------------------------------------------------
 
-    start = snake[0]
-    goal = food
+def draw_board():
+    board_w = COLS * CELL_SIZE
+    board_h = ROWS * CELL_SIZE
 
-    if goal is None:
-        ai_metrics = {}
-        return None
+    pygame.draw.rect(screen, BOARD_COLOR, (BOARD_X, BOARD_Y, board_w, board_h))
 
-    blocked_cells = set(OBSTACLES) | set(snake[1:-1])
+    path_list = active_run["path"]
+    path_color = PATH_BFS_COLOR if current_algo == "BFS" else PATH_ASTAR_COLOR
+    if path_list:
+        limit = min(len(path_list), active_run["step_idx"] + 1)
+        for r, c in path_list[:limit]:
+            pygame.draw.rect(
+                screen,
+                path_color,
+                (BOARD_X + c * CELL_SIZE + 3, BOARD_Y + r * CELL_SIZE + 3, CELL_SIZE - 6, CELL_SIZE - 6),
+                border_radius=4,
+            )
 
-    if mode == "BFS":
-        result = bfs_find_path(
-            start, goal, blocked_cells, (ROWS, COLS)
+    for r, c in board.obstacles:
+        pygame.draw.rect(
+            screen,
+            OBSTACLE_COLOR,
+            (BOARD_X + c * CELL_SIZE + 2, BOARD_Y + r * CELL_SIZE + 2, CELL_SIZE - 4, CELL_SIZE - 4),
+            border_radius=4,
         )
 
-        ai_metrics = {
-            "elapsed_time": result["elapsed_time"],
-            "explored_nodes": result["explored_nodes"],
-            "path_length": result["path_length"],
-            "success": result["success"]
-        }
-
-        return result["path"]
-
-    elif mode == "A*":
-        path, metrics = astar_find_path(
-            start, goal, blocked_cells, (ROWS, COLS)
+    active_food_idx = active_run["food_idx"]
+    for idx in range(active_food_idx, len(food_mgr.items)):
+        fr, fc = food_mgr.items[idx]
+        center = (BOARD_X + fc * CELL_SIZE + CELL_SIZE // 2, BOARD_Y + fr * CELL_SIZE + CELL_SIZE // 2)
+        radius = CELL_SIZE // 2 - 3
+        is_active = idx == active_food_idx
+        display_num = (
+            original_food_order.index((fr, fc)) + 1
+            if (fr, fc) in original_food_order
+            else idx + 1
         )
 
-        ai_metrics = metrics.copy()
-        return path
-
-    ai_metrics = {}
-    return None
-
-
-
-def move_snake():
-    global snake, food, score, game_over, direction
-    global ai_food_index
-
-    direction = next_direction
-
-    head_row, head_col = snake[0]
-
-    new_head = (
-        head_row + direction[0],
-        head_col + direction[1]
-    )
-
-    will_eat = new_head == food
-
-    # Periksa tabrakan
-    body = snake if will_eat else snake[:-1]
-
-    if (
-        new_head[0] < 0
-        or new_head[0] >= ROWS
-        or new_head[1] < 0
-        or new_head[1] >= COLS
-        or new_head in body
-        or new_head in OBSTACLES
-    ):
-        game_over = True
-        return
-
-    snake.insert(0, new_head)
-
-    if will_eat:
-        score += 1
-
-        if mode in ("BFS", "A*"):
-            ai_food_index += 1
-
-            if ai_food_index >= len(AI_FOOD_POSITIONS):
-                food = None
-                game_over = True
-            else:
-                food = AI_FOOD_POSITIONS[ai_food_index]
-        else:
-            food = new_food()
-
-            if food is None:
-                game_over = True
-    else:
-        snake.pop()
-
-
-
-def move_ai():
-    global direction, next_direction, ai_path, ai_path_index, game_over
-
-    # Hitung ulang jalur setiap langkah agar memperhitungkan posisi tubuh ular terbaru.
-    ai_path = get_ai_path()
-    ai_path_index = 1
-
-    # Jika tidak ada jalur menuju makanan, permainan berakhir.
-    if not ai_path or len(ai_path) < 2:
-        game_over = True
-        return
-
-    current_head = snake[0]
-    next_position = ai_path[1]
-
-    direction = (
-        next_position[0] - current_head[0],
-        next_position[1] - current_head[1]
-    )
-    next_direction = direction
-
-    move_snake()
-
-def draw_ai_metrics():
-    panel_x = 550
-    panel_y = 150
-    panel_width = 480
-    panel_height = 250
-
-    # Latar panel
-    pygame.draw.rect(
-        screen,
-        BOARD_COLOR,
-        (panel_x, panel_y, panel_width, panel_height),
-        border_radius=12
-    )
-
-    # Judul panel
-    draw_text(
-        mode + " PERFORMANCE",
-        title_font,
-        TEXT_COLOR,
-        (panel_x + panel_width // 2, panel_y + 35)
-    )
-
-    # Data pengukuran
-    metrics = [
-        ("Time", str(round(ai_metrics.get("elapsed_time", 0), 3)) + " ms"),
-        ("Explored Nodes", str(ai_metrics.get("explored_nodes", 0))),
-        ("Path Length", str(ai_metrics.get("path_length", 0))),
-        (
-            "Status",
-            "Success" if ai_metrics.get("success", False) else "Failed"
+        pygame.draw.circle(
+            screen,
+            FOOD_COLOR if is_active else FOOD_QUEUE_COLOR,
+            center,
+            radius,
         )
-    ]
+        pygame.draw.circle(screen, FOOD_COLOR, center, radius, 2)
+        if len(food_mgr.items) > 1:
+            draw_text(
+                str(display_num),
+                small_font,
+                WHITE if is_active else TEXT_COLOR,
+                center,
+            )
 
-    for i, (label, value) in enumerate(metrics):
-        y = panel_y + 90 + i * 38
-
-        draw_text(
-            label + ":",
-            button_font,
-            TEXT_COLOR,
-            (panel_x + 120, y)
+    for idx, (sr, sc) in enumerate(snake.segments):
+        pygame.draw.rect(
+            screen,
+            SNAKE_COLOR,
+            (BOARD_X + sc * CELL_SIZE + 2, BOARD_Y + sr * CELL_SIZE + 2, CELL_SIZE - 4, CELL_SIZE - 4),
+            border_radius=5,
         )
+        if idx == 0:
+            eye_y = BOARD_Y + sr * CELL_SIZE + CELL_SIZE // 2
+            pygame.draw.circle(screen, (20, 30, 25), (BOARD_X + sc * CELL_SIZE + 6, eye_y), 2)
+            pygame.draw.circle(screen, (20, 30, 25), (BOARD_X + sc * CELL_SIZE + CELL_SIZE - 6, eye_y), 2)
 
-        draw_text(
-            value,
-            button_font,
-            TEXT_COLOR,
-            (panel_x + 350, y)
-        )
+    for r in range(ROWS + 1):
+        y = BOARD_Y + r * CELL_SIZE
+        pygame.draw.line(screen, GRID_COLOR, (BOARD_X, y), (BOARD_X + board_w, y), 1)
+    for c in range(COLS + 1):
+        x = BOARD_X + c * CELL_SIZE
+        pygame.draw.line(screen, GRID_COLOR, (x, BOARD_Y), (x, BOARD_Y + board_h), 1)
+
 
 def draw_game():
     screen.fill(BACKGROUND)
 
-    # Informasi permainan
-    draw_text(
-        "SNAKE GAME",
-        title_font,
-        FOOD_COLOR,
-        (BOARD_X + BOARD_WIDTH // 2, 35)
+    draw_left_text(status_message, small_font, TEXT_COLOR, (34, 18))
+
+    draw_panel(LEFT_PANEL)
+    cur_idx = active_run["food_idx"]
+    goal = food_mgr.items[cur_idx] if cur_idx < len(food_mgr.items) else None
+    g_val = active_run["steps"]
+    h_val = manhattan_distance(snake.head, goal) if goal else 0
+    f_val = g_val + h_val
+
+    draw_left_text(current_algo, title_font, SNAKE_DARK, (56, 108))
+    draw_left_text(f"Waktu: {active_run['time_ms'] / 1000.0:.4f} s", body_font, TEXT_COLOR, (56, 172))
+    draw_left_text(f"Cost Value: {f_val}", body_font, TEXT_COLOR, (56, 214))
+    draw_left_text(f"Node: {active_run['nodes']}", body_font, TEXT_COLOR, (56, 256))
+    draw_left_text(f"g(n)={g_val} | h(n)={h_val}", small_font, MUTED, (56, 290))
+    draw_left_text(
+        f"Makanan: {min(cur_idx, len(food_mgr.items))}/{len(food_mgr.items)} | Dinding: {len(board.obstacles)}/{obstacle_count}",
+        small_font,
+        MUTED,
+        (56, 314),
     )
 
-    draw_text(
-        "Mode: " + mode,
-        button_font,
-        TEXT_COLOR,
-        (150, 80)
+    if round_done and active_run["success"]:
+        badge_rect = pygame.Rect(56, 360, 210, 52)
+        pygame.draw.rect(screen, ACCENT_ORANGE, badge_rect, border_radius=12)
+        draw_text("Selesai", button_font, WHITE, badge_rect.center)
+    else:
+        status_badge = "SIAP / STOP" if paused else "BERJALAN"
+        badge_rect = pygame.Rect(56, 360, 210, 52)
+        pygame.draw.rect(screen, BUTTON_COLOR, badge_rect, border_radius=12)
+        draw_text(status_badge, button_font, WHITE, badge_rect.center)
+
+    bfs_stat = "Selesai" if map_results["BFS"] is not None else "Belum"
+    astar_stat = "Selesai" if map_results["A*"] is not None else "Belum"
+    draw_left_text(f"Status BFS : {bfs_stat}", small_font, TEXT_COLOR, (56, 442))
+    draw_left_text(f"Status A*   : {astar_stat}", small_font, TEXT_COLOR, (56, 466))
+
+    draw_board()
+
+    can_edit = map_results["BFS"] is None and map_results["A*"] is None
+    draw_button(
+        f"Taro Makan ({len(food_mgr.items)}/{food_count})",
+        taro_makan_btn,
+        enabled=can_edit,
+        selected=(placement_mode == "FOOD" and can_edit),
+        custom_bg=(ACCENT_ORANGE if placement_mode == "FOOD" else PANEL_COLOR) if can_edit else DISABLED_COLOR,
+        custom_fg=WHITE if (placement_mode == "FOOD" or not can_edit) else TEXT_COLOR,
+        font_obj=small_btn_font,
+    )
+    draw_button(
+        f"Taro Dinding ({len(board.obstacles)}/{obstacle_count})",
+        taro_dinding_btn,
+        enabled=can_edit,
+        selected=(placement_mode == "WALL" and can_edit),
+        custom_bg=(ACCENT_ORANGE if placement_mode == "WALL" else PANEL_COLOR) if can_edit else DISABLED_COLOR,
+        custom_fg=WHITE if (placement_mode == "WALL" or not can_edit) else TEXT_COLOR,
+        font_obj=small_btn_font,
+    )
+    draw_button(
+        "Hapus Sel",
+        hapus_sel_btn,
+        enabled=can_edit,
+        selected=(placement_mode == "ERASE" and can_edit),
+        custom_bg=(ACCENT_ORANGE if placement_mode == "ERASE" else PANEL_COLOR) if can_edit else DISABLED_COLOR,
+        custom_fg=WHITE if (placement_mode == "ERASE" or not can_edit) else TEXT_COLOR,
+        font_obj=small_btn_font,
     )
 
-    draw_text(
-        "Score: " + str(score),
-        button_font,
-        TEXT_COLOR,
-        (350, 80)
+    draw_button("STOP", stop_button, custom_bg=ACCENT_ORANGE)
+    draw_button("GO", go_button, enabled=(len(food_mgr.items) > 0 and not round_done), custom_bg=BUTTON_COLOR)
+
+    other_algo = "A*" if current_algo == "BFS" else "BFS"
+    can_switch_next = round_done and map_results[other_algo] is None
+    draw_button(
+        f"Lanjut {other_algo}",
+        next_algo_btn,
+        enabled=can_switch_next,
+        custom_bg=ACCENT_ORANGE if can_switch_next else DISABLED_COLOR,
+        font_obj=small_btn_font,
     )
 
-    # Papan permainan
-    pygame.draw.rect(
-        screen,
-        BOARD_COLOR,
-        (BOARD_X, BOARD_Y, BOARD_WIDTH, BOARD_HEIGHT)
+    both_done = map_results["BFS"] is not None and map_results["A*"] is not None
+    draw_button("RESET", reset_round_btn, font_obj=small_btn_font)
+    draw_button(
+        "HASIL",
+        hasil_table_btn,
+        enabled=both_done,
+        custom_bg=ACCENT_ORANGE if both_done else DISABLED_COLOR,
+        font_obj=small_btn_font,
     )
 
-    # Garis papan
-    for row in range(ROWS + 1):
-        y = BOARD_Y + row * CELL_SIZE
+    hist_rect = pygame.Rect(34, 608, WIDTH - 68, 112)
+    draw_panel(hist_rect)
+    draw_left_text("HISTORY / HASIL TRACKING (Tersimpan otomatis ke CSV)", subhead_font, SNAKE_DARK, (50, 616))
+    if not tracking_history:
+        draw_left_text(
+            "1. Taruh makanan & dinding di grid  ->  2. Klik GO untuk BFS  ->  3. Klik 'Lanjut A*'  ->  4. Klik HASIL.",
+            small_font,
+            MUTED,
+            (50, 645),
+        )
+    else:
+        for idx, line in enumerate(tracking_history[:3]):
+            draw_left_text(line, mono_font, TEXT_COLOR, (50, 642 + idx * 20))
 
-        pygame.draw.line(
+
+# ------------------------------------------------------------
+# Layar 4 - Hasil Perbandingan
+# ------------------------------------------------------------
+
+def draw_results():
+    screen.fill(BACKGROUND)
+    draw_text("HASIL PERBANDINGAN", title_font, SNAKE_DARK, (WIDTH // 2, 110))
+
+    table_x = WIDTH // 2 - 330
+    table_y = 185
+    col_w = 220
+    row_h = 68
+
+    headers = ["", "BFS", "A*"]
+    for col, title in enumerate(headers):
+        rect = pygame.Rect(table_x + col * col_w, table_y, col_w, 60)
+        bg = BUTTON_COLOR if col > 0 else BOARD_COLOR
+        pygame.draw.rect(screen, bg, rect)
+        pygame.draw.rect(screen, GRID_COLOR, rect, 1)
+        if title:
+            draw_text(title, heading_font, WHITE, rect.center)
+
+    rows_spec = [
+        ("Waktu", "time", lambda v: f"{v / 1000.0:.4f} s"),
+        ("Cost Value", "cost", lambda v: str(v)),
+        ("Node", "nodes", lambda v: str(v)),
+        ("Panjang Jalur", "path_length", lambda v: str(v)),
+    ]
+
+    b_res = map_results.get("BFS")
+    a_res = map_results.get("A*")
+
+    for r_idx, (label, key, fmt) in enumerate(rows_spec):
+        y = table_y + 60 + r_idx * row_h
+
+        l_rect = pygame.Rect(table_x, y, col_w, row_h)
+        pygame.draw.rect(screen, BOARD_COLOR, l_rect)
+        pygame.draw.rect(screen, GRID_COLOR, l_rect, 1)
+        draw_left_text(label, button_font, TEXT_COLOR, (table_x + 24, y + 22))
+
+        b_val = b_res.get(key) if b_res else None
+        a_val = a_res.get(key) if a_res else None
+        winner = None
+        if b_val is not None and a_val is not None:
+            if b_val < a_val:
+                winner = "BFS"
+            elif a_val < b_val:
+                winner = "A*"
+            else:
+                winner = "A*"
+
+        for c_idx, (alg, res) in enumerate([("BFS", b_res), ("A*", a_res)], start=1):
+            rect = pygame.Rect(table_x + c_idx * col_w, y, col_w, row_h)
+            is_win = winner == alg
+            pygame.draw.rect(screen, ACCENT_ORANGE if is_win else BOARD_COLOR, rect)
+            pygame.draw.rect(screen, GRID_COLOR, rect, 1)
+            txt = "—" if res is None else fmt(res.get(key, 0))
+            draw_text(txt, button_font, WHITE if is_win else TEXT_COLOR, rect.center)
+
+    can_replay = algo_replays["BFS"] is not None and algo_replays["A*"] is not None
+    draw_button("LIHAT 2 LAYAR", view_dual_results_btn, enabled=can_replay, custom_bg=ACCENT_ORANGE if can_replay else DISABLED_COLOR)
+    draw_button("MAIN LAGI", again_button)
+
+
+# ------------------------------------------------------------
+# Layar 5 - Replay 2 Layar (BFS vs A* Berdampingan)
+# ------------------------------------------------------------
+
+def start_dual_replay():
+    global state, replay_paused, replay_timer, replay_step, replay_max_steps
+    b_trail = algo_replays["BFS"]["trail"] if algo_replays["BFS"] else [START_SNAKE[0]]
+    a_trail = algo_replays["A*"]["trail"] if algo_replays["A*"] else [START_SNAKE[0]]
+    replay_max_steps = max(len(b_trail) - 1, len(a_trail) - 1, 0)
+    replay_step = 0
+    replay_timer = 0
+    replay_paused = False
+    state = "REPLAY_DUAL"
+
+
+def _draw_single_replay_board(bx, by, cell_sz, algo_name, trail, foods, path_color):
+    board_w = COLS * cell_sz
+    board_h = ROWS * cell_sz
+
+    rep = algo_replays[algo_name]
+    step_here = min(replay_step, max(0, len(trail) - 1))
+    current_pos = trail[step_here] if trail else START_SNAKE[0]
+
+    draw_left_text(
+        f"{algo_name}  |  Langkah: {step_here}/{max(0, len(trail) - 1)}  |  Node: {rep['nodes']}  |  {rep['time_ms'] / 1000.0:.4f}s",
+        small_font,
+        SNAKE_DARK,
+        (bx, by - 24),
+    )
+
+    pygame.draw.rect(screen, BOARD_COLOR, (bx, by, board_w, board_h))
+
+    # Jejak langkah yang sudah dilewati pada replay ini
+    for r, c in trail[: step_here + 1]:
+        pygame.draw.rect(
             screen,
-            GRID_COLOR,
-            (BOARD_X, y),
-            (BOARD_X + BOARD_WIDTH, y)
+            path_color,
+            (bx + c * cell_sz + 2, by + r * cell_sz + 2, cell_sz - 4, cell_sz - 4),
+            border_radius=3,
         )
 
-    for col in range(COLS + 1):
-        x = BOARD_X + col * CELL_SIZE
-
-        pygame.draw.line(
-            screen,
-            GRID_COLOR,
-            (x, BOARD_Y),
-            (x, BOARD_Y + BOARD_HEIGHT)
-        )
-
-    # Menggambar penghalang
-    for obstacle in OBSTACLES:
-        row, col = obstacle
-        x = BOARD_X + col * CELL_SIZE
-        y = BOARD_Y + row * CELL_SIZE
-
+    # Dinding / rintangan pada peta
+    for r, c in board.obstacles:
         pygame.draw.rect(
             screen,
             OBSTACLE_COLOR,
-            (x + 2, y + 2, CELL_SIZE - 4, CELL_SIZE - 4),
-            border_radius=3
+            (bx + c * cell_sz + 2, by + r * cell_sz + 2, cell_sz - 4, cell_sz - 4),
+            border_radius=3,
         )
 
-    # Menggambar ular
-    for part in snake:
-        row, col = part
+    # Makanan beserta nomor urut yang dipilih algoritma tersebut
+    eaten_set = set(trail[: step_here + 1])
+    for idx, (fr, fc) in enumerate(foods):
+        if (fr, fc) in eaten_set:
+            continue
+        center = (bx + fc * cell_sz + cell_sz // 2, by + fr * cell_sz + cell_sz // 2)
+        radius = max(5, cell_sz // 2 - 2)
+        pygame.draw.circle(screen, FOOD_COLOR, center, radius)
+        pygame.draw.circle(screen, WHITE, center, radius, 1)
+        if len(foods) > 1:
+            draw_text(str(idx + 1), small_font, WHITE, center)
 
-        x = BOARD_X + col * CELL_SIZE
-        y = BOARD_Y + row * CELL_SIZE
+    # Susunan segmen ular sesuai jejak langkah saat ini
+    segs = []
+    for k in range(len(START_SNAKE)):
+        idx_pos = max(0, step_here - k)
+        if idx_pos < len(trail):
+            segs.append(trail[idx_pos])
 
+    for idx, (sr, sc) in enumerate(segs):
         pygame.draw.rect(
             screen,
-            SNAKE_COLOR,
-            (x + 2, y + 2, CELL_SIZE - 4, CELL_SIZE - 4),
-            border_radius=4
+            SNAKE_DARK if idx == 0 else SNAKE_COLOR,
+            (bx + sc * cell_sz + 2, by + sr * cell_sz + 2, cell_sz - 4, cell_sz - 4),
+            border_radius=4,
         )
 
-    # Menggambar makanan
-    if food is not None:
-        food_row, food_col = food
+    pygame.draw.rect(screen, GRID_COLOR, (bx, by, board_w, board_h), 1)
+    for r in range(1, ROWS):
+        y = by + r * cell_sz
+        pygame.draw.line(screen, GRID_COLOR, (bx, y), (bx + board_w, y), 1)
+    for c in range(1, COLS):
+        x = bx + c * cell_sz
+        pygame.draw.line(screen, GRID_COLOR, (x, by), (x, by + board_h), 1)
 
-        food_x = BOARD_X + food_col * CELL_SIZE
-        food_y = BOARD_Y + food_row * CELL_SIZE
+    _ = current_pos
 
-        pygame.draw.circle(
-            screen,
-            FOOD_COLOR,
-            (
-                food_x + CELL_SIZE // 2,
-                food_y + CELL_SIZE // 2
-            ),
-            CELL_SIZE // 2 - 3
-        )
 
-    # Informasi bawah
-    if game_over:
-        draw_text(
-            "GAME OVER - Press R to Restart",
-            button_font,
-            FOOD_COLOR,
-            (BOARD_X + BOARD_WIDTH // 2, 545)
-        )
-    else:
-        draw_text(
-            "Arrow Keys: Move | ESC: Menu",
-            small_font,
-            TEXT_COLOR,
-            (BOARD_X + BOARD_WIDTH // 2, 545)
-        )
-        
-    # Menampilkan statistik jika menggunakan AI
-    if mode in ["BFS", "A*"]:
-        draw_ai_metrics()
+def draw_dual_replay():
+    screen.fill(BACKGROUND)
+    draw_text("PERBANDINGAN 2 LAYAR: BFS vs A*", heading_font, SNAKE_DARK, (WIDTH // 2, 34))
+    draw_text(
+        "Putar ulang rute yang ditempuh BFS (kiri) dan A* (kanan) pada peta yang sama",
+        small_font,
+        MUTED,
+        (WIDTH // 2, 62),
+    )
 
+    cell_sz = 24
+    board_span = COLS * cell_sz  # 480 px
+    left_bx = 95
+    right_bx = 645
+    by = 112
+
+    draw_panel(pygame.Rect(left_bx - 12, by - 36, board_span + 24, board_span + 48))
+    draw_panel(pygame.Rect(right_bx - 12, by - 36, board_span + 24, board_span + 48))
+
+    b_rep = algo_replays["BFS"]
+    a_rep = algo_replays["A*"]
+
+    _draw_single_replay_board(
+        left_bx,
+        by,
+        cell_sz,
+        "BFS",
+        b_rep["trail"] if b_rep else [START_SNAKE[0]],
+        b_rep["foods"] if b_rep else [],
+        PATH_BFS_COLOR,
+    )
+    _draw_single_replay_board(
+        right_bx,
+        by,
+        cell_sz,
+        "A*",
+        a_rep["trail"] if a_rep else [START_SNAKE[0]],
+        a_rep["foods"] if a_rep else [],
+        PATH_ASTAR_COLOR,
+    )
+
+    draw_button("JEDA" if not replay_paused else "PUTAR", replay_toggle_btn, font_obj=small_btn_font)
+    draw_button("ULANG REPLAY", replay_restart_btn, font_obj=small_btn_font)
+    draw_button("KEMBALI KE HASIL", replay_back_btn, custom_bg=ACCENT_ORANGE, font_obj=small_btn_font)
+
+
+# ------------------------------------------------------------
+# Klik Grid di Layar 3 (Taro Makan, Taro Dinding, Hapus Sel)
+# ------------------------------------------------------------
+
+def handle_board_click(pos):
+    global status_message, original_food_order
+
+    if map_results["BFS"] is not None or map_results["A*"] is not None:
+        status_message = "Peta dikunci agar perbandingan BFS & A* adil. Klik RESET untuk ubah peta."
+        return
+
+    if BOARD_X <= pos[0] < BOARD_X + COLS * CELL_SIZE and BOARD_Y <= pos[1] < BOARD_Y + ROWS * CELL_SIZE:
+        col = (pos[0] - BOARD_X) // CELL_SIZE
+        row = (pos[1] - BOARD_Y) // CELL_SIZE
+        cell = (row, col)
+        if cell in START_SNAKE:
+            return
+
+        if placement_mode == "FOOD":
+            if cell in board.obstacles:
+                status_message = "Kotak tersebut sudah ditempati dinding."
+                return
+            if cell in food_mgr.items:
+                food_mgr.remove_food(cell)
+            elif len(food_mgr.items) < food_count:
+                food_mgr.add_food(cell)
+            else:
+                status_message = (
+                    f"Maksimal {food_count} makanan sudah terpasang. Gunakan 'Hapus Sel' jika ingin pindah."
+                )
+                return
+            original_food_order = list(food_mgr.items)
+
+        elif placement_mode == "WALL":
+            if cell in food_mgr.items:
+                status_message = "Kotak tersebut sudah ditempati makanan."
+                return
+            if cell in board.obstacles:
+                board.remove_obstacle(cell)
+            elif len(board.obstacles) < obstacle_count:
+                board.add_obstacle(cell, forbidden=set(START_SNAKE))
+            else:
+                status_message = (
+                    f"Maksimal {obstacle_count} dinding sudah terpasang. Gunakan 'Hapus Sel' jika ingin pindah."
+                )
+                return
+
+        elif placement_mode == "ERASE":
+            board.remove_obstacle(cell)
+            food_mgr.remove_food(cell)
+            original_food_order = list(food_mgr.items)
+
+        prepare_round_paths(auto_start=False)
+
+
+# ------------------------------------------------------------
+# Loop Utama Aplikasi
+# ------------------------------------------------------------
 
 def main():
-    global running, state, mode, next_direction, move_timer
+    global running, state, first_algo, current_algo, placement_mode
+    global food_count, obstacle_count, paused, move_timer, status_message
+    global replay_paused, replay_timer, replay_step
 
-    print("Snake Game sedang dijalankan...", flush=True)
+    print("Snake Pathfinder berjalan...", flush=True)
 
-    # Loop utama
     while running:
-
-        delta_time = clock.tick(60)
+        dt = clock.tick(60)
 
         for event in pygame.event.get():
-
             if event.type == pygame.QUIT:
                 running = False
 
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-
-                mouse_pos = event.pos
+                pos = event.pos
 
                 if state == "MENU":
+                    if start_button.collidepoint(pos):
+                        state = "CONFIG"
 
-                    if buttons["Player Mode"].collidepoint(mouse_pos):
-                        mode = "Manual"
-                        reset_game()
+                elif state == "CONFIG":
+                    if bfs_choice_btn.collidepoint(pos):
+                        first_algo = "BFS"
+                    elif astar_choice_btn.collidepoint(pos):
+                        first_algo = "A*"
+                    elif food_minus_btn.collidepoint(pos):
+                        food_count = max(1, food_count - 1)
+                    elif food_plus_btn.collidepoint(pos):
+                        food_count = min(10, food_count + 1)
+                    elif obs_minus_btn.collidepoint(pos):
+                        obstacle_count = max(0, obstacle_count - 1)
+                    elif obs_plus_btn.collidepoint(pos):
+                        obstacle_count = min(40, obstacle_count + 1)
+                    elif next_button.collidepoint(pos):
+                        initialize_empty_arena()
                         state = "PLAYING"
-
-                    elif buttons["AI Mode"].collidepoint(mouse_pos):
-                        state = "AI_MENU"
-
-                    elif buttons["Settings"].collidepoint(mouse_pos):
-                        state = "SETTINGS"
-
-                    elif buttons["Quit"].collidepoint(mouse_pos):
-                        running = False
-
-                elif state == "AI_MENU":
-
-                    if ai_buttons["BFS"].collidepoint(mouse_pos):
-                        mode = "BFS"
-                        reset_game()
-                        state = "PLAYING"
-
-                    elif ai_buttons["A*"].collidepoint(mouse_pos):
-                        mode = "A*"
-                        reset_game()
-                        state = "PLAYING"
-
-                    elif ai_buttons["Back"].collidepoint(mouse_pos):
+                    elif config_back_btn.collidepoint(pos):
                         state = "MENU"
 
-                elif state == "SETTINGS":
+                elif state == "PLAYING":
+                    other_algo = "A*" if current_algo == "BFS" else "BFS"
+                    both_done = map_results["BFS"] is not None and map_results["A*"] is not None
 
-                    if back_button.collidepoint(mouse_pos):
-                        state = "MENU"
+                    if taro_makan_btn.collidepoint(pos):
+                        placement_mode = "FOOD"
+                    elif taro_dinding_btn.collidepoint(pos):
+                        placement_mode = "WALL"
+                    elif hapus_sel_btn.collidepoint(pos):
+                        placement_mode = "ERASE"
+                    elif stop_button.collidepoint(pos):
+                        paused = True
+                    elif go_button.collidepoint(pos):
+                        if not food_mgr.items:
+                            status_message = "Taruh minimal 1 makanan terlebih dahulu sebelum menekan GO."
+                        elif not round_done:
+                            paused = False
+                    elif next_algo_btn.collidepoint(pos) and round_done and map_results[other_algo] is None:
+                        current_algo = other_algo
+                        prepare_round_paths(auto_start=True)
+                    elif reset_round_btn.collidepoint(pos):
+                        current_algo = first_algo
+                        map_results["BFS"] = None
+                        map_results["A*"] = None
+                        algo_replays["BFS"] = None
+                        algo_replays["A*"] = None
+                        prepare_round_paths(auto_start=False)
+                    elif hasil_table_btn.collidepoint(pos) and both_done:
+                        state = "RESULTS"
+                    else:
+                        handle_board_click(pos)
+
+                elif state == "RESULTS":
+                    if view_dual_results_btn.collidepoint(pos) and algo_replays["BFS"] and algo_replays["A*"]:
+                        start_dual_replay()
+                    elif again_button.collidepoint(pos):
+                        state = "CONFIG"
+
+                elif state == "REPLAY_DUAL":
+                    if replay_toggle_btn.collidepoint(pos):
+                        replay_paused = not replay_paused
+                    elif replay_restart_btn.collidepoint(pos):
+                        replay_step = 0
+                        replay_timer = 0
+                        replay_paused = False
+                    elif replay_back_btn.collidepoint(pos):
+                        state = "RESULTS"
 
             elif event.type == pygame.KEYDOWN:
-
                 if event.key == pygame.K_ESCAPE:
-                    state = "MENU"
+                    if state == "REPLAY_DUAL":
+                        state = "RESULTS"
+                    elif state == "PLAYING":
+                        state = "CONFIG"
+                    elif state in ("CONFIG", "RESULTS"):
+                        state = "MENU"
+                elif state == "PLAYING":
+                    if event.key == pygame.K_SPACE and not round_done and food_mgr.items:
+                        paused = not paused
+                    elif event.key == pygame.K_r:
+                        current_algo = first_algo
+                        map_results["BFS"] = None
+                        map_results["A*"] = None
+                        algo_replays["BFS"] = None
+                        algo_replays["A*"] = None
+                        prepare_round_paths(auto_start=False)
+                elif state == "REPLAY_DUAL":
+                    if event.key == pygame.K_SPACE:
+                        replay_paused = not replay_paused
 
-                elif state == "PLAYING" and not game_over:
-
-                    if mode == "Manual":
-
-                        if event.key == pygame.K_UP and direction != (1, 0):
-                            next_direction = (-1, 0)
-
-                        elif event.key == pygame.K_DOWN and direction != (-1, 0):
-                            next_direction = (1, 0)
-
-                        elif event.key == pygame.K_LEFT and direction != (0, 1):
-                            next_direction = (0, -1)
-
-                        elif event.key == pygame.K_RIGHT and direction != (0, -1):
-                            next_direction = (0, 1)
-
-                elif state == "PLAYING" and game_over:
-
-                    if event.key == pygame.K_r:
-                        reset_game()
-
-        # Pergerakan ular
-        if state == "PLAYING" and not game_over:
-            move_timer += delta_time
-
+        if state == "PLAYING" and not paused and not round_done:
+            move_timer += dt
             if move_timer >= MOVE_DELAY:
-
-                if mode == "Manual":
-                    move_snake()
-
-                elif mode in ("BFS", "A*"):
-                    move_ai()
-
+                step_simulation()
                 move_timer = 0
 
-        # Tampilan
+        elif state == "REPLAY_DUAL" and not replay_paused:
+            replay_timer += dt
+            if replay_timer >= MOVE_DELAY:
+                replay_timer = 0
+                if replay_step < replay_max_steps:
+                    replay_step += 1
+
         if state == "MENU":
             draw_menu()
-
-        elif state == "AI_MENU":
-            draw_ai_menu()
-
-        elif state == "SETTINGS":
-            draw_settings()
-
+        elif state == "CONFIG":
+            draw_config()
         elif state == "PLAYING":
             draw_game()
+        elif state == "RESULTS":
+            draw_results()
+        elif state == "REPLAY_DUAL":
+            draw_dual_replay()
 
-        pygame.display.update()
-
+        pygame.display.flip()
 
     pygame.quit()
     sys.exit()
