@@ -135,6 +135,7 @@ def draw_panel():
         BOARD_COLOR,
         pygame.Rect(200, 135, 395, 395)
     )
+
     pygame.draw.rect(
         screen,
         GRID_COLOR,
@@ -294,9 +295,9 @@ def move_snake():
 
     will_eat = new_head == food
 
-    # Periksa tabrakan
     body = snake if will_eat else snake[:-1]
 
+    # Periksa tabrakan
     if (
         new_head[0] < 0
         or new_head[0] >= ROWS
