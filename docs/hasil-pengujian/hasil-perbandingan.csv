@@ -66,3 +66,5 @@ BFS,3mkn-10obs,1,2.821,946,81,True
 A*,3mkn-10obs,2,0.576,80,61,True
 BFS,3mkn-10obs,1,1.542,803,54,True
 A*,3mkn-10obs,2,0.44,68,51,True
+BFS,3mkn-10obs,1,2.923,832,72,True
+A*,3mkn-10obs,2,0.415,55,50,True
