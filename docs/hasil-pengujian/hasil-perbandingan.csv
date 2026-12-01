@@ -92,3 +92,15 @@ BFS,4mkn-2obs,3,1.718,545,35,True
 A*,4mkn-2obs,4,0.306,26,22,True
 BFS,4mkn-3obs,1,0.504,154,18,True
 A*,4mkn-3obs,2,0.26,23,18,True
+BFS,1mkn-0obs,1,8.806,333,17,True
+BFS,1mkn-0obs,2,0.511,22,3,True
+BFS,1mkn-2obs,3,0.561,397,25,True
+A*,1mkn-2obs,4,0.269,26,25,True
+BFS,3mkn-1obs,1,1.175,442,37,True
+A*,3mkn-1obs,2,0.159,32,29,True
+BFS,3mkn-5obs,3,0.715,435,33,False
+A*,3mkn-5obs,4,0.111,19,17,False
+BFS,3mkn-5obs,1,1.535,852,63,True
+A*,3mkn-5obs,2,0.319,76,71,True
+BFS,3mkn-10obs,3,1.094,812,63,True
+A*,3mkn-10obs,4,0.421,70,53,True

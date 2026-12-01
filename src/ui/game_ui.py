@@ -57,7 +57,7 @@ CYAN = (100, 145, 111)             # Aksen sage untuk tombol utama
 WHITE = (255, 253, 247)            # Putih hangat untuk teks di tombol
 DISABLED_COLOR = (190, 199, 184)   # Tombol nonaktif
 PATH_BFS_COLOR = (218, 126, 86)    # Jejak BFS coral
-PATH_ASTAR_COLOR = (65, 119, 79)   # Jejak A* hijau
+PATH_ASTAR_COLOR = (113, 158, 173) # Jejak A* dusty blue
 
 # Font
 hero_font = pygame.font.SysFont("Arial", 54, bold=True)
