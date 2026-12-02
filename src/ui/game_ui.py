@@ -33,27 +33,31 @@ pygame.display.set_caption("Snake Game | BFS vs A* Pathfinder")
 
 clock = pygame.time.Clock()
 
-# Palet warna
-BACKGROUND = (246, 243, 236)
-BOARD_COLOR = (255, 252, 245)
-PANEL_COLOR = (241, 235, 222)
-STEPPER_BG = (225, 232, 218)
-GRID_COLOR = (218, 211, 198)
-SNAKE_DARK = (29, 64, 52)
-SNAKE_COLOR = (84, 121, 102)
-SNAKE_LIGHT = (142, 184, 114)
-FOOD_COLOR = (220, 119, 84)
-FOOD_QUEUE_COLOR = (242, 186, 158)
-OBSTACLE_COLOR = (66, 42, 28)
-TEXT_COLOR = (43, 58, 52)
-MUTED = (118, 119, 109)
-BUTTON_COLOR = (84, 121, 102)
-BUTTON_HOVER = (64, 98, 81)
-ACCENT_ORANGE = (220, 119, 84)
-WHITE = (255, 255, 255)
-DISABLED_COLOR = (195, 189, 176)
-PATH_BFS_COLOR = (205, 224, 230)
-PATH_ASTAR_COLOR = (232, 218, 190)
+# Palet warna WARM CREAM - SAGE - FOREST GREEN - CORAL
+# Bagian ini hanya mengatur warna; logika BFS/A* tetap dipertahankan.
+BACKGROUND = (244, 239, 231)       # Latar utama cream lembut
+BOARD_COLOR = (251, 248, 240)      # Latar papan permainan
+PANEL_COLOR = (250, 248, 240)      # Panel statistik dan kartu
+NAVY_MID = (207, 221, 207)         # Header tabel sage muda
+STEPPER_BG = (231, 235, 222)       # Kotak angka pengaturan
+GRID_COLOR = (202, 204, 190)       # Garis grid dan border
+SNAKE_DARK = (40, 91, 65)          # Kepala ular hijau tua
+SNAKE_COLOR = (67, 126, 88)        # Tubuh ular
+SNAKE_LIGHT = (160, 193, 160)      # Aksen ular
+FOOD_COLOR = (215, 122, 80)        # Makanan aktif coral
+FOOD_QUEUE_COLOR = (231, 166, 125) # Makanan berikutnya
+OBSTACLE_COLOR = (164, 171, 158)   # Rintangan abu sage
+TEXT_COLOR = (39, 58, 46)          # Teks utama hijau gelap
+MUTED = (103, 119, 104)            # Teks sekunder
+BUTTON_COLOR = (75, 125, 91)       # Tombol hijau sage
+BUTTON_HOVER = (93, 145, 108)      # Tombol saat diarahkan mouse
+ACCENT_ORANGE = (211, 119, 79)     # Aksen coral untuk BFS
+PURPLE = (48, 91, 65)              # Hijau forest untuk A* dan tombol aksi
+CYAN = (100, 145, 111)             # Aksen sage untuk tombol utama
+WHITE = (255, 253, 247)            # Putih hangat untuk teks di tombol
+DISABLED_COLOR = (190, 199, 184)   # Tombol nonaktif
+PATH_BFS_COLOR = (218, 126, 86)    # Jejak BFS coral
+PATH_ASTAR_COLOR = (113, 158, 173) # Jejak A* dusty blue
 
 # Font
 hero_font = pygame.font.SysFont("Arial", 54, bold=True)
@@ -160,10 +164,12 @@ go_button = pygame.Rect(RIGHT_X, 356, RIGHT_W, 58)
 next_algo_btn = pygame.Rect(RIGHT_X, 434, RIGHT_W, 48)
 reset_round_btn = pygame.Rect(RIGHT_X, 496, 114, 44)
 hasil_table_btn = pygame.Rect(RIGHT_X + 126, 496, 114, 44)
+game_back_btn = pygame.Rect(56, 510, 210, 44)  # Tombol kembali di panel kiri
 
 # Layar 4 - Hasil Perbandingan
 view_dual_results_btn = pygame.Rect(WIDTH // 2 - 330, 585, 310, 58)
-again_button = pygame.Rect(WIDTH // 2 + 20, 585, 310, 58)
+again_button = pygame.Rect(WIDTH // 2 + 20, 585, 250, 58)
+results_back_btn = pygame.Rect(34, 650, 150, 44)
 
 # Layar 5 - Replay 2 Layar (BFS vs A*)
 replay_toggle_btn = pygame.Rect(WIDTH // 2 - 355, 645, 220, 48)
@@ -199,14 +205,14 @@ def draw_button(text, rect, enabled=True, selected=False, custom_bg=None, custom
     else:
         bg = BUTTON_COLOR
 
-    pygame.draw.rect(screen, (224, 218, 206), rect.move(0, 3), border_radius=14)
+    pygame.draw.rect(screen, (214, 207, 194), rect.move(0, 3), border_radius=14)
     pygame.draw.rect(screen, bg, rect, border_radius=14)
     pygame.draw.rect(screen, GRID_COLOR, rect, width=1, border_radius=14)
     draw_text(text, font_obj, custom_fg, rect.center)
 
 
 def draw_panel(rect, bg=PANEL_COLOR, radius=14):
-    pygame.draw.rect(screen, (230, 224, 212), rect.move(0, 4), border_radius=radius)
+    pygame.draw.rect(screen, (214, 207, 194), rect.move(0, 4), border_radius=radius)
     pygame.draw.rect(screen, bg, rect, border_radius=radius)
     pygame.draw.rect(screen, GRID_COLOR, rect, width=1, border_radius=radius)
 
@@ -231,7 +237,7 @@ def draw_pixel_snake_logo(center_x, top_y):
             color,
             (start_x + col * px, top_y + row * px, px, px),
         )
-    pygame.draw.rect(screen, (20, 30, 25), (start_x + 10 * px + 2, top_y + 2, 4, 4))
+    pygame.draw.rect(screen, (38, 58, 44), (start_x + 10 * px + 2, top_y + 2, 4, 4))
     pygame.draw.rect(screen, ACCENT_ORANGE, (start_x + 12 * px, top_y + px + 2, px, 3))
     pygame.draw.rect(screen, ACCENT_ORANGE, (start_x + 13 * px, top_y + px - 1, 4, 3))
     pygame.draw.rect(screen, ACCENT_ORANGE, (start_x + 13 * px, top_y + px + 5, 4, 3))
@@ -443,8 +449,19 @@ def complete_algo_run_and_record():
 
     tracking_history.insert(
         0,
-        f"#{trial_counter:02d} [{current_algo}] ({len(food_mgr.items)} mkn, {len(board.obstacles)} dinding) | "
-        f"Waktu: {active_run['time_ms'] / 1000.0:.4f}s | Cost: {active_run['steps']} | Node: {active_run['nodes']}",
+        {
+            "no": trial_counter,
+            "algorithm": current_algo,
+            "food_order": " -> ".join(
+                str(original_food_order.index(food) + 1)
+                for food in active_run["ordered_foods"]
+                if food in original_food_order
+            ) or "-",
+            "time": active_run["time_ms"] / 1000.0,
+            "cost": active_run["steps"],
+            "nodes": active_run["nodes"],
+            "path_length": active_run["steps"],
+        },
     )
 
     other_algo = "A*" if current_algo == "BFS" else "BFS"
@@ -520,8 +537,8 @@ def draw_config():
 
     draw_text("PILIH ALGORITMA", title_font, SNAKE_DARK, (WIDTH // 2, 145))
 
-    draw_button("BFS", bfs_choice_btn, selected=(first_algo == "BFS"))
-    draw_button("A*", astar_choice_btn, selected=(first_algo == "A*"))
+    draw_button("BFS", bfs_choice_btn, selected=(first_algo == "BFS"), custom_bg=ACCENT_ORANGE)
+    draw_button("A*", astar_choice_btn, selected=(first_algo == "A*"), custom_bg=PURPLE)
 
     # Stepper Jumlah Makanan
     draw_left_text("Jumlah Makanan", heading_font, TEXT_COLOR, (WIDTH // 2 - 255, 338))
@@ -607,8 +624,8 @@ def draw_board():
         )
         if idx == 0:
             eye_y = BOARD_Y + sr * CELL_SIZE + CELL_SIZE // 2
-            pygame.draw.circle(screen, (20, 30, 25), (BOARD_X + sc * CELL_SIZE + 6, eye_y), 2)
-            pygame.draw.circle(screen, (20, 30, 25), (BOARD_X + sc * CELL_SIZE + CELL_SIZE - 6, eye_y), 2)
+            pygame.draw.circle(screen, (38, 58, 44), (BOARD_X + sc * CELL_SIZE + 6, eye_y), 2)
+            pygame.draw.circle(screen, (38, 58, 44), (BOARD_X + sc * CELL_SIZE + CELL_SIZE - 6, eye_y), 2)
 
     for r in range(ROWS + 1):
         y = BOARD_Y + r * CELL_SIZE
@@ -630,7 +647,7 @@ def draw_game():
     h_val = manhattan_distance(snake.head, goal) if goal else 0
     f_val = g_val + h_val
 
-    draw_left_text(current_algo, title_font, SNAKE_DARK, (56, 108))
+    draw_left_text(current_algo, title_font, ACCENT_ORANGE if current_algo == "BFS" else PURPLE, (56, 108))
     draw_left_text(f"Waktu: {active_run['time_ms'] / 1000.0:.4f} s", body_font, TEXT_COLOR, (56, 172))
     draw_left_text(f"Cost Value: {f_val}", body_font, TEXT_COLOR, (56, 214))
     draw_left_text(f"Node: {active_run['nodes']}", body_font, TEXT_COLOR, (56, 256))
@@ -656,6 +673,7 @@ def draw_game():
     astar_stat = "Selesai" if map_results["A*"] is not None else "Belum"
     draw_left_text(f"Status BFS : {bfs_stat}", small_font, TEXT_COLOR, (56, 442))
     draw_left_text(f"Status A*   : {astar_stat}", small_font, TEXT_COLOR, (56, 466))
+    draw_button("KEMBALI", game_back_btn, font_obj=small_btn_font)
 
     draw_board()
 
@@ -665,7 +683,7 @@ def draw_game():
         taro_makan_btn,
         enabled=can_edit,
         selected=(placement_mode == "FOOD" and can_edit),
-        custom_bg=(ACCENT_ORANGE if placement_mode == "FOOD" else PANEL_COLOR) if can_edit else DISABLED_COLOR,
+        custom_bg=(ACCENT_ORANGE if placement_mode == "FOOD" else NAVY_MID) if can_edit else DISABLED_COLOR,
         custom_fg=WHITE if (placement_mode == "FOOD" or not can_edit) else TEXT_COLOR,
         font_obj=small_btn_font,
     )
@@ -674,7 +692,7 @@ def draw_game():
         taro_dinding_btn,
         enabled=can_edit,
         selected=(placement_mode == "WALL" and can_edit),
-        custom_bg=(ACCENT_ORANGE if placement_mode == "WALL" else PANEL_COLOR) if can_edit else DISABLED_COLOR,
+        custom_bg=(ACCENT_ORANGE if placement_mode == "WALL" else NAVY_MID) if can_edit else DISABLED_COLOR,
         custom_fg=WHITE if (placement_mode == "WALL" or not can_edit) else TEXT_COLOR,
         font_obj=small_btn_font,
     )
@@ -683,13 +701,13 @@ def draw_game():
         hapus_sel_btn,
         enabled=can_edit,
         selected=(placement_mode == "ERASE" and can_edit),
-        custom_bg=(ACCENT_ORANGE if placement_mode == "ERASE" else PANEL_COLOR) if can_edit else DISABLED_COLOR,
+        custom_bg=(ACCENT_ORANGE if placement_mode == "ERASE" else NAVY_MID) if can_edit else DISABLED_COLOR,
         custom_fg=WHITE if (placement_mode == "ERASE" or not can_edit) else TEXT_COLOR,
         font_obj=small_btn_font,
     )
 
     draw_button("STOP", stop_button, custom_bg=ACCENT_ORANGE)
-    draw_button("GO", go_button, enabled=(len(food_mgr.items) > 0 and not round_done), custom_bg=BUTTON_COLOR)
+    draw_button("GO", go_button, enabled=(len(food_mgr.items) > 0 and not round_done), custom_bg=PURPLE)
 
     other_algo = "A*" if current_algo == "BFS" else "BFS"
     can_switch_next = round_done and map_results[other_algo] is None
@@ -697,7 +715,7 @@ def draw_game():
         f"Lanjut {other_algo}",
         next_algo_btn,
         enabled=can_switch_next,
-        custom_bg=ACCENT_ORANGE if can_switch_next else DISABLED_COLOR,
+        custom_bg=PURPLE if can_switch_next else DISABLED_COLOR,
         font_obj=small_btn_font,
     )
 
@@ -707,26 +725,66 @@ def draw_game():
         "HASIL",
         hasil_table_btn,
         enabled=both_done,
-        custom_bg=ACCENT_ORANGE if both_done else DISABLED_COLOR,
+        custom_bg=CYAN if both_done else DISABLED_COLOR,
         font_obj=small_btn_font,
     )
 
+    # Tabel riwayat pengujian dengan kolom yang jelas.
     hist_rect = pygame.Rect(34, 608, WIDTH - 68, 112)
     draw_panel(hist_rect)
-    draw_left_text("HISTORY / HASIL TRACKING (Tersimpan otomatis ke CSV)", subhead_font, SNAKE_DARK, (50, 616))
-    if not tracking_history:
-        draw_left_text(
-            "1. Taruh makanan & dinding di grid  ->  2. Klik GO untuk BFS  ->  3. Klik 'Lanjut A*'  ->  4. Klik HASIL.",
-            small_font,
-            MUTED,
-            (50, 645),
+    draw_left_text(
+        "HISTORY / HASIL TRACKING (Tersimpan otomatis ke CSV)",
+        subhead_font,
+        CYAN,
+        (50, 613),
+    )
+
+    columns = [
+        ("No.", 50, 55),
+        ("Algoritma", 108, 105),
+        ("Urutan Makanan", 218, 190),
+        ("Waktu (s)", 415, 135),
+        ("Cost Value", 555, 130),
+        ("Node", 690, 110),
+        ("Panjang Jalur", 805, 160),
+    ]
+    header_y = 638
+    row_y = 659
+    row_h = 17
+
+    for label, x, width in columns:
+        pygame.draw.rect(
+            screen, NAVY_MID, pygame.Rect(x - 3, header_y, width, 19),
+            border_radius=3
         )
-    else:
-        for idx, line in enumerate(tracking_history[:3]):
-            draw_left_text(line, mono_font, TEXT_COLOR, (50, 642 + idx * 20))
+        draw_left_text(label, small_btn_font, WHITE, (x, header_y + 2))
+
+    for idx, item in enumerate(tracking_history[:3]):
+        y = row_y + idx * row_h
+        if idx % 2 == 0:
+            pygame.draw.rect(
+                screen, (237, 239, 228),
+                pygame.Rect(47, y - 1, WIDTH - 94, row_h),
+                border_radius=2
+            )
+
+        if isinstance(item, dict):
+            values = [
+                str(item.get("no", idx + 1)),
+                str(item.get("algorithm", "-")),
+                str(item.get("food_order", "-")),
+                f"{item.get('time', 0):.4f}",
+                str(item.get("cost", 0)),
+                str(item.get("nodes", 0)),
+                str(item.get("path_length", 0)),
+            ]
+        else:
+            values = [str(idx + 1), "-", str(item)[:24], "-", "-", "-", "-"]
+
+        for value, (_, x, _) in zip(values, columns):
+            draw_left_text(value, small_font, TEXT_COLOR, (x, y))
 
 
-# ------------------------------------------------------------
 # Layar 4 - Hasil Perbandingan
 # ------------------------------------------------------------
 
@@ -786,8 +844,14 @@ def draw_results():
             draw_text(txt, button_font, WHITE if is_win else TEXT_COLOR, rect.center)
 
     can_replay = algo_replays["BFS"] is not None and algo_replays["A*"] is not None
-    draw_button("LIHAT 2 LAYAR", view_dual_results_btn, enabled=can_replay, custom_bg=ACCENT_ORANGE if can_replay else DISABLED_COLOR)
+    draw_button(
+        "LIHAT 2 LAYAR",
+        view_dual_results_btn,
+        enabled=can_replay,
+        custom_bg=CYAN if can_replay else DISABLED_COLOR,
+    )
     draw_button("MAIN LAGI", again_button)
+    draw_button("KEMBALI", results_back_btn, font_obj=small_btn_font)
 
 
 # ------------------------------------------------------------
@@ -921,7 +985,7 @@ def draw_dual_replay():
 
     draw_button("JEDA" if not replay_paused else "PUTAR", replay_toggle_btn, font_obj=small_btn_font)
     draw_button("ULANG REPLAY", replay_restart_btn, font_obj=small_btn_font)
-    draw_button("KEMBALI KE HASIL", replay_back_btn, custom_bg=ACCENT_ORANGE, font_obj=small_btn_font)
+    draw_button("KEMBALI KE HASIL", replay_back_btn, custom_bg=PURPLE, font_obj=small_btn_font)
 
 
 # ------------------------------------------------------------
@@ -1027,7 +1091,9 @@ def main():
                     other_algo = "A*" if current_algo == "BFS" else "BFS"
                     both_done = map_results["BFS"] is not None and map_results["A*"] is not None
 
-                    if taro_makan_btn.collidepoint(pos):
+                    if game_back_btn.collidepoint(pos):
+                        state = "CONFIG"
+                    elif taro_makan_btn.collidepoint(pos):
                         placement_mode = "FOOD"
                     elif taro_dinding_btn.collidepoint(pos):
                         placement_mode = "WALL"
@@ -1060,6 +1126,8 @@ def main():
                         start_dual_replay()
                     elif again_button.collidepoint(pos):
                         state = "CONFIG"
+                    elif results_back_btn.collidepoint(pos):
+                        state = "PLAYING"
 
                 elif state == "REPLAY_DUAL":
                     if replay_toggle_btn.collidepoint(pos):
