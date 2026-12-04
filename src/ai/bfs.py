@@ -39,6 +39,8 @@ def find_path(start, goal, blocked, grid_size):
         return {
             "path": [start],
             "explored_nodes": 1,
+            "explored_order": [start],
+            "explored_edges": [],
             "elapsed_time": elapsed_ms,
             "success": True,
         }
@@ -48,6 +50,8 @@ def find_path(start, goal, blocked, grid_size):
         return {
             "path": [],
             "explored_nodes": 0,
+            "explored_order": [],
+            "explored_edges": [],
             "elapsed_time": elapsed_ms,
             "success": False,
         }
@@ -55,10 +59,12 @@ def find_path(start, goal, blocked, grid_size):
     frontier = deque([start])
     came_from = {start: None}
     explored_nodes = 0
+    explored_order = []
 
     while frontier:
         current = frontier.popleft()
         explored_nodes += 1
+        explored_order.append(current)
 
         if current == goal:
             elapsed_ms = (time.perf_counter() - start_time) * 1000.0
@@ -66,6 +72,12 @@ def find_path(start, goal, blocked, grid_size):
             return {
                 "path": path,
                 "explored_nodes": explored_nodes,
+                "explored_order": explored_order,
+                "explored_edges": [
+                    (came_from[node], node)
+                    for node in explored_order
+                    if came_from[node] is not None
+                ],
                 "elapsed_time": elapsed_ms,
                 "success": True,
             }
@@ -80,6 +92,12 @@ def find_path(start, goal, blocked, grid_size):
     return {
         "path": [],
         "explored_nodes": explored_nodes,
+        "explored_order": explored_order,
+        "explored_edges": [
+            (came_from[node], node)
+            for node in explored_order
+            if came_from[node] is not None
+        ],
         "elapsed_time": elapsed_ms,
         "success": False,
     }

@@ -43,6 +43,8 @@ def find_path(start, goal, blocked, grid_size):
         elapsed_ms = (time.perf_counter() - start_time) * 1000.0
         return [start], {
             "explored_nodes": 1,
+            "explored_order": [start],
+            "explored_edges": [],
             "elapsed_time": elapsed_ms,
             "success": True,
         }
@@ -51,6 +53,8 @@ def find_path(start, goal, blocked, grid_size):
         elapsed_ms = (time.perf_counter() - start_time) * 1000.0
         return [], {
             "explored_nodes": 0,
+            "explored_order": [],
+            "explored_edges": [],
             "elapsed_time": elapsed_ms,
             "success": False,
         }
@@ -64,6 +68,7 @@ def find_path(start, goal, blocked, grid_size):
     g_score = {start: 0}
     closed_set = set()
     explored_nodes = 0
+    explored_order = []
 
     while open_heap:
         _, _, _, current = heapq.heappop(open_heap)
@@ -73,12 +78,19 @@ def find_path(start, goal, blocked, grid_size):
 
         closed_set.add(current)
         explored_nodes += 1
+        explored_order.append(current)
 
         if current == goal:
             elapsed_ms = (time.perf_counter() - start_time) * 1000.0
             path = reconstruct_path(came_from, start, goal)
             return path, {
                 "explored_nodes": explored_nodes,
+                "explored_order": explored_order,
+                "explored_edges": [
+                    (came_from[node], node)
+                    for node in explored_order
+                    if came_from[node] is not None
+                ],
                 "elapsed_time": elapsed_ms,
                 "success": True,
             }
@@ -100,6 +112,12 @@ def find_path(start, goal, blocked, grid_size):
     elapsed_ms = (time.perf_counter() - start_time) * 1000.0
     return [], {
         "explored_nodes": explored_nodes,
+        "explored_order": explored_order,
+        "explored_edges": [
+            (came_from[node], node)
+            for node in explored_order
+            if came_from[node] is not None
+        ],
         "elapsed_time": elapsed_ms,
         "success": False,
     }
