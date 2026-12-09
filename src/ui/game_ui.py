@@ -69,6 +69,7 @@ small_btn_font = pygame.font.SysFont("Arial", 14, bold=True)
 body_font = pygame.font.SysFont("Arial", 16)
 small_font = pygame.font.SysFont("Arial", 13)
 mono_font = pygame.font.SysFont("Consolas", 13)
+tree_node_font = pygame.font.SysFont("Consolas", 10, bold=True)
 
 # Grid permainan
 ROWS = 20
@@ -105,6 +106,7 @@ active_run = {
     "food_idx": 0,
     "time_ms": 0.0,
     "nodes": 0,
+    "search_traces": [],
     "steps": 0,
     "finished": False,
     "success": False,
@@ -122,6 +124,8 @@ replay_paused = False
 replay_timer = 0
 replay_step = 0
 replay_max_steps = 0
+replay_node_step = 0
+replay_max_nodes = 0
 
 tracking_history = []
 status_message = ""
@@ -253,6 +257,7 @@ def reset_active_run():
     active_run["food_idx"] = 0
     active_run["time_ms"] = 0.0
     active_run["nodes"] = 0
+    active_run["search_traces"] = []
     active_run["steps"] = 0
     active_run["finished"] = False
     active_run["success"] = False
@@ -268,6 +273,8 @@ def _run_search(algo_name, start, goal, blocked):
             res.get("elapsed_time", 0.0),
             res.get("explored_nodes", 0),
             res.get("success", False),
+            res.get("explored_order", []),
+            res.get("explored_edges", []),
         )
     path, met = astar_find_path(start, goal, blocked, (ROWS, COLS))
     return (
@@ -275,6 +282,8 @@ def _run_search(algo_name, start, goal, blocked):
         met.get("elapsed_time", 0.0),
         met.get("explored_nodes", 0),
         met.get("success", False),
+        met.get("explored_order", []),
+        met.get("explored_edges", []),
     )
 
 
@@ -315,7 +324,9 @@ def compute_segment():
 
     for idx in remaining_indices:
         candidate_goal = food_mgr.items[idx]
-        path, t_ms, nodes, ok = _run_search(current_algo, snake.head, candidate_goal, blocked_now)
+        path, t_ms, nodes, ok, explored_order, explored_edges = _run_search(
+            current_algo, snake.head, candidate_goal, blocked_now
+        )
         if not ok:
             continue
 
@@ -330,11 +341,11 @@ def compute_segment():
             if not has_escape:
                 if chosen_result is None:
                     chosen_idx = idx
-                    chosen_result = (path, t_ms, nodes, ok)
+                    chosen_result = (path, t_ms, nodes, ok, explored_order, explored_edges)
                 continue
 
         chosen_idx = idx
-        chosen_result = (path, t_ms, nodes, ok)
+        chosen_result = (path, t_ms, nodes, ok, explored_order, explored_edges)
         break
 
     if chosen_result is None:
@@ -352,10 +363,17 @@ def compute_segment():
         )
 
     active_run["ordered_foods"] = list(food_mgr.items)
-    path, t_ms, nodes, ok = chosen_result
+    path, t_ms, nodes, ok, explored_order, explored_edges = chosen_result
     active_run["path"] = path
     active_run["step_idx"] = 0
     active_run["time_ms"] += t_ms
+    active_run["search_traces"].append(
+        {
+            "offset": active_run["nodes"],
+            "explored_order": list(explored_order),
+            "explored_edges": list(explored_edges),
+        }
+    )
     active_run["nodes"] += nodes
     active_run["success"] = ok
     return ok
@@ -435,6 +453,14 @@ def complete_algo_run_and_record():
         "cost": active_run["steps"],
         "nodes": active_run["nodes"],
         "path_length": active_run["steps"],
+        "search_traces": [
+            {
+                "offset": trace["offset"],
+                "explored_order": list(trace["explored_order"]),
+                "explored_edges": list(trace["explored_edges"]),
+            }
+            for trace in active_run["search_traces"]
+        ],
     }
 
     record_search_metrics(
@@ -860,10 +886,16 @@ def draw_results():
 
 def start_dual_replay():
     global state, replay_paused, replay_timer, replay_step, replay_max_steps
+    global replay_node_step, replay_max_nodes
     b_trail = algo_replays["BFS"]["trail"] if algo_replays["BFS"] else [START_SNAKE[0]]
     a_trail = algo_replays["A*"]["trail"] if algo_replays["A*"] else [START_SNAKE[0]]
     replay_max_steps = max(len(b_trail) - 1, len(a_trail) - 1, 0)
+    replay_max_nodes = max(
+        (rep.get("nodes", 0) for rep in algo_replays.values() if rep),
+        default=0,
+    )
     replay_step = 0
+    replay_node_step = 0
     replay_timer = 0
     replay_paused = False
     state = "REPLAY_DUAL"
@@ -876,9 +908,10 @@ def _draw_single_replay_board(bx, by, cell_sz, algo_name, trail, foods, path_col
     rep = algo_replays[algo_name]
     step_here = min(replay_step, max(0, len(trail) - 1))
     current_pos = trail[step_here] if trail else START_SNAKE[0]
+    visible_node_count = min(replay_node_step, rep["nodes"])
 
     draw_left_text(
-        f"{algo_name}  |  Langkah: {step_here}/{max(0, len(trail) - 1)}  |  Node: {rep['nodes']}  |  {rep['time_ms'] / 1000.0:.4f}s",
+        f"{algo_name}  |  Langkah: {step_here}/{max(0, len(trail) - 1)}  |  Node: {visible_node_count}/{rep['nodes']}  |  {rep['time_ms'] / 1000.0:.4f}s",
         small_font,
         SNAKE_DARK,
         (bx, by - 24),
@@ -938,6 +971,44 @@ def _draw_single_replay_board(bx, by, cell_sz, algo_name, trail, foods, path_col
     for c in range(1, COLS):
         x = bx + c * cell_sz
         pygame.draw.line(screen, GRID_COLOR, (x, by), (x, by + board_h), 1)
+
+    # Jejak pencarian tumbuh dari node awal. Garis mempertahankan posisi
+    # sel sebenarnya agar cabang tetap sesuai dengan peta dan rintangan.
+    for trace in rep.get("search_traces", []):
+        trace_limit = max(
+            0,
+            min(len(trace["explored_order"]), replay_node_step - trace["offset"]),
+        )
+        visible_nodes = set(trace["explored_order"][:trace_limit])
+        for parent, child in trace["explored_edges"]:
+            if child not in visible_nodes:
+                continue
+            parent_center = (
+                bx + parent[1] * cell_sz + cell_sz // 2,
+                by + parent[0] * cell_sz + cell_sz // 2,
+            )
+            child_center = (
+                bx + child[1] * cell_sz + cell_sz // 2,
+                by + child[0] * cell_sz + cell_sz // 2,
+            )
+            pygame.draw.line(screen, path_color, parent_center, child_center, 2)
+
+        for order, (row, col) in enumerate(trace["explored_order"][:trace_limit], start=1):
+            center = (
+                bx + col * cell_sz + cell_sz // 2,
+                by + row * cell_sz + cell_sz // 2,
+            )
+            pygame.draw.circle(screen, path_color, center, 3)
+            label = tree_node_font.render(str(trace["offset"] + order), True, TEXT_COLOR)
+            screen.blit(label, label.get_rect(center=center))
+
+        if trace_limit:
+            root_row, root_col = trace["explored_order"][0]
+            root_center = (
+                bx + root_col * cell_sz + cell_sz // 2,
+                by + root_row * cell_sz + cell_sz // 2,
+            )
+            pygame.draw.circle(screen, path_color, root_center, 7, 2)
 
     _ = current_pos
 
@@ -1050,7 +1121,7 @@ def handle_board_click(pos):
 def main():
     global running, state, first_algo, current_algo, placement_mode
     global food_count, obstacle_count, paused, move_timer, status_message
-    global replay_paused, replay_timer, replay_step
+    global replay_paused, replay_timer, replay_step, replay_node_step
 
     print("Snake Pathfinder berjalan...", flush=True)
 
@@ -1134,6 +1205,7 @@ def main():
                         replay_paused = not replay_paused
                     elif replay_restart_btn.collidepoint(pos):
                         replay_step = 0
+                        replay_node_step = 0
                         replay_timer = 0
                         replay_paused = False
                     elif replay_back_btn.collidepoint(pos):
@@ -1173,6 +1245,8 @@ def main():
                 replay_timer = 0
                 if replay_step < replay_max_steps:
                     replay_step += 1
+                if replay_node_step < replay_max_nodes:
+                    replay_node_step = min(replay_node_step + 20, replay_max_nodes)
 
         if state == "MENU":
             draw_menu()
