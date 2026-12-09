@@ -167,3 +167,5 @@ BFS,4mkn-2obs,1,0.955,273,25,True
 A*,4mkn-2obs,2,0.256,29,23,True
 BFS,4mkn-2obs,3,2.632,401,30,True
 A*,4mkn-2obs,4,0.332,31,24,True
+BFS,3mkn-3obs,1,0.72,352,23,True
+A*,3mkn-3obs,2,0.163,26,23,True
